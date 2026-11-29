@@ -8,14 +8,13 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Venusian\Build\App\Manifest;
-use Venusian\Build\App\ManifestReader;
 use Venusian\Build\Extensions\ExtensionScan;
 use Venusian\Build\Extensions\SymbolMap;
 
 /**
- * Packs an app and its production vendor into a phar whose stub runs rocket
- * with the chosen sketch. The phar is written by a child PHP with
- * phar.readonly off; this process never needs that setting.
+ * Packs an app and its production vendor into a phar whose stub runs
+ * build.json's entry. The phar is written by a child PHP with phar.readonly
+ * off; this process never needs that setting.
  *
  * The app's assets/ stays out of the phar: native image, font and sound
  * loaders cannot open phar:// paths, so it is written as real files in an
@@ -49,31 +48,23 @@ final class PharBuilder
         $this->scan = $scan ?? new ExtensionScan(SymbolMap::shipped());
     }
 
-    /**
-     * @return array{added: array<string, string>, uses: array<string, list<string>>, requires: list<string>, windowed: bool}
-     *         the scan: extension => why, from the app's own code and database; extension => packages, from vendor;
-     *         and the staged install: the extensions its packages require, and whether a toolkit (a jovian/* package) is among them
-     */
+    /** @return array{added: array<string, string>, uses: array<string, list<string>>} the scan: extension => why, from the app's own code and database; extension => packages, from vendor */
     public function build(string $app_dir, Manifest $manifest, string $output, ?Closure $report = null): array
     {
         $report ??= static function (string $line): void {};
-        if (is_null($manifest->entry) && (! is_string($manifest->sketch) || $manifest->sketch === '')) {
-            throw new RuntimeException('No main application and no sketch to run: set build.sketch or choose one in the interview.');
-        }
         $driver = $manifest->database['driver'] ?? null;
-        if ($driver !== null && $driver !== 'sqlite') {
-            throw new RuntimeException("A packaged app's database is sqlite for now; config/database.php's default connection is {$driver}. Set DB_CONNECTION=sqlite in build.json env (or the app's .env).");
-        }
 
         $stage = sys_get_temp_dir().'/venusian-build-'.bin2hex(random_bytes(6));
         $this->files->mkdir($stage);
 
         try {
             $this->copyApp(rtrim($app_dir, '/'), $stage);
-            $this->stageComposer(rtrim($app_dir, '/'), $stage, $manifest->composer);
+            $script = $manifest->command()[0];
+            if (! is_file("{$stage}/{$script}")) {
+                throw new RuntimeException("build.json entry runs {$script}, which the app does not publish: .gitignore or an export-ignore in .gitattributes leaves it out.");
+            }
             $this->absolutePathRepositories(rtrim($app_dir, '/'), $stage);
             $this->installProductionVendor($stage);
-            $installed = $this->installed($stage);
             $this->publishPathPackages(rtrim($app_dir, '/'), $stage);
             $this->dumpAutoloader($stage);
             $this->writeWritableDirectories($stage);
@@ -95,8 +86,8 @@ final class PharBuilder
                 'name' => $manifest->name,
                 'id' => $manifest->id,
                 'version' => $manifest->version,
-                'sketch' => $manifest->sketch,
-                'entry' => $manifest->entry,
+                'entry' => $manifest->command(),
+                'seeded' => $seeds,
             ], JSON_THROW_ON_ERROR)]);
             $process->setTimeout(600)->run();
 
@@ -104,7 +95,7 @@ final class PharBuilder
                 throw new RuntimeException('Packing the phar failed: '.$process->getErrorOutput().$process->getOutput());
             }
 
-            return [...$found, ...$installed];
+            return $found;
         } finally {
             $this->files->remove($stage);
         }
@@ -123,52 +114,7 @@ final class PharBuilder
         return [$this->php_binary, $composer];
     }
 
-    /**
-     * A release's composer file becomes the stage's composer.json, and the lock beside it its
-     * composer.lock; with no lock beside it, the stage has none, and composer install resolves
-     * the release's requirements: the app's composer.lock belongs to composer.json.
-     */
-    private function stageComposer(string $app_dir, string $stage, string $composer): void
-    {
-        if ($composer === 'composer.json') {
-            return;
-        }
-
-        $this->files->copy("{$app_dir}/{$composer}", "{$stage}/composer.json", true);
-        $lock = "{$app_dir}/".ManifestReader::lockFor($composer);
-        is_file($lock) ? $this->files->copy($lock, "{$stage}/composer.lock", true) : $this->files->remove("{$stage}/composer.lock");
-    }
-
-    /**
-     * What the staged install holds: every ext-* its packages and the app require, and whether a
-     * toolkit package (jovian/*) is among them. The install is the release's, lock or none.
-     *
-     * @return array{requires: list<string>, windowed: bool}
-     */
-    private function installed(string $stage): array
-    {
-        $installed = json_decode((string) file_get_contents("{$stage}/vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR);
-        $root = json_decode((string) file_get_contents("{$stage}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
-        $requires = [];
-        $windowed = false;
-
-        foreach ([...($installed['packages'] ?? []), $root] as $package) {
-            $windowed = $windowed || str_starts_with((string) ($package['name'] ?? ''), 'jovian/');
-            foreach (array_keys((array) ($package['require'] ?? [])) as $requirement) {
-                if (str_starts_with((string) $requirement, 'ext-')) {
-                    $requires[] = strtolower(substr((string) $requirement, 4));
-                }
-            }
-        }
-        $requires = array_values(array_unique($requires));
-        sort($requires);
-
-        return ['requires' => $requires, 'windowed' => $windowed];
-    }
-
-    /**
-     * The assets/ directory beside $phar, or null when the app ships none.
-     */
+    /** The assets/ directory beside $phar, or null when the app ships none. */
     public static function assetsBeside(string $phar): ?string
     {
         $assets = dirname($phar).'/'.self::ASSETS;
@@ -195,8 +141,7 @@ final class PharBuilder
 
         foreach (PublishedFiles::in($app_dir, self::EXCLUDED) as $path) {
             $name = basename($path);
-            // Every env file stays out, a release's env/<name>.env too: the packaged .env is written from the manifest.
-            if (str_starts_with($path, self::ASSETS.'/') || preg_match($excluded, $path) || $name === '.env' || str_starts_with($name, '.env.') || str_ends_with($name, '.env') || str_ends_with($name, '.log') || $name === '.DS_Store') {
+            if (str_starts_with($path, self::ASSETS.'/') || preg_match($excluded, $path) || $name === '.env' || str_starts_with($name, '.env.') || str_ends_with($name, '.log') || $name === '.DS_Store') {
                 continue;
             }
             $this->files->copy("{$app_dir}/{$path}", "{$stage}/{$path}", true);
@@ -260,8 +205,8 @@ final class PharBuilder
     private function installProductionVendor(string $stage): void
     {
         $process = new Process(
-            // Extension requirements are the runtime's business: the build compiles every ext-* the install requires,
-            // for a target that need not be this machine (epoll for Linux, built on a Mac). The PHP version is still checked.
+            // Extension requirements are the runtime's business: the build compiles every ext-* the lock requires into the
+            // target's binary, which need not be this machine's (epoll for Linux, built on a Mac). The PHP version is still checked.
             [...$this->composer(), 'install', '--no-dev', '--no-interaction', '--no-scripts', '--no-plugins', '--no-progress', '--no-ansi', '--ignore-platform-req=ext-*'],
             $stage,
             ['COMPOSER_NO_INTERACTION' => '1'],

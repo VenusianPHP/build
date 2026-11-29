@@ -23,7 +23,7 @@ beforeEach(function () {
     $this->mac = new FakeMac;
     $this->bundle = fn (): MacAppBundle => new MacAppBundle(new Filesystem, $this->mac->run());
     $this->manifest = Manifest::fromJson(json_encode([
-        'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'build' => 7, 'sketch' => 'stargazer', 'sketches' => [],
+        'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'build' => 7, 'entry' => 'rocket stargazer',
         'icon' => null, 'extensions' => [], 'targets' => ['macos-arm64'], 'base_path' => $this->root, 'category' => 'Education',
     ]));
     $this->write = fn (?Manifest $manifest = null): string => ($this->bundle)()->write($this->root.'/build', $manifest ?? $this->manifest, $this->root.'/venusian', $this->root.'/app.phar', $this->root.'/prefix');

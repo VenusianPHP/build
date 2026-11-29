@@ -23,7 +23,7 @@ beforeEach(function () {
         $this->root.'/macos/runtimes',
     );
     $this->manifest = fn (array $extensions): Manifest => Manifest::fromJson(json_encode([
-        'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'sketch' => 'stargazer', 'sketches' => ['stargazer'],
+        'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'entry' => 'rocket stargazer',
         'icon' => null, 'extensions' => $extensions, 'targets' => ['macos-arm64'], 'base_path' => $this->root,
     ]));
     $this->lines = [];
@@ -48,7 +48,7 @@ it('compiles once per set and reuses the binary', function () {
         ->and($recipes)->toHaveCount(1)
         ->and($this->mac->configure)->toContain("--enable-appkit\n", "--with-iconv=/SDK/usr\n", "--enable-kqueue\n", "--enable-multicurl\n")
         ->and($first['prefix'])->toStartWith($this->root.'/macos/prefix-14.0-')
-        ->and($this->lines)->toContain('Compiling PHP 8.4.28 NTS with the Venusian SAPI v0.11.1 and ctype, filter, mbstring, openssl, pdo, kqueue, multicurl, appkit, iconv, curl')
+        ->and($this->lines)->toContain('Compiling PHP 8.4.26 NTS with the Venusian SAPI v0.11.1 and ctype, filter, mbstring, openssl, pdo, kqueue, multicurl, appkit, iconv, curl')
         ->and(end($this->lines))->toStartWith('Reusing the runtime compiled for set ');
 });
 
@@ -93,7 +93,7 @@ it('hands recipe.sh each extension with its build path', function () {
 
     $runtime->compile(($this->manifest)(['appkit']), $this->report);
 
-    expect($stage)->toBe("kqueue\t.\nmulticurl\t.\nappkit\t.\n");
+    expect($stage)->toBe("kqueue\t.\nmulticurl\text\nappkit\t.\n");
 });
 
 it('recompiles against a new SDK', function () {

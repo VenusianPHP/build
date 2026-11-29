@@ -14,7 +14,7 @@ use ReflectionClass;
 final class SymbolMap
 {
     /** Always in PHP (ExtensionSet::ALWAYS), or tools no build compiles in. */
-    private const SKIP = ['core', 'date', 'hash', 'json', 'pcre', 'random', 'reflection', 'spl', 'standard', 'pcov', 'xdebug', 'zend opcache', 'zephir_parser'];
+    private const SKIP = ['core', 'date', 'hash', 'json', 'pcre', 'random', 'reflection', 'spl', 'standard', 'xdebug', 'zend opcache', 'zephir_parser'];
 
     /**
      * @param  array<string, string>  $functions

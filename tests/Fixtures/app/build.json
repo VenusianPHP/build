@@ -1,4 +1,5 @@
 {
+    "entry": "rocket stargazer",
     "version": "2.0.0",
     "extensions": ["imgdec"]
 }

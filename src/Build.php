@@ -110,12 +110,9 @@ final class Build
                     $report("Adding {$extension}: {$why}");
                 }
             }
-            foreach (array_diff($found['requires'], $known) as $extension) {
-                $report("Adding {$extension}: an installed package requires ext-{$extension}");
-            }
-            $extensions = array_values(array_unique([...$manifest->extensions, ...$found['requires'], ...array_keys($found['added'])]));
+            $extensions = array_values(array_unique([...$manifest->extensions, ...array_keys($found['added'])]));
             sort($extensions);
-            $manifest = $manifest->with(['extensions' => $extensions, 'uses' => $found['uses'], 'windowed' => $manifest->windowed || $found['windowed']]);
+            $manifest = $manifest->with(['extensions' => $extensions, 'uses' => $found['uses']]);
 
             $outputs = [];
             foreach ($buildable as $target) {

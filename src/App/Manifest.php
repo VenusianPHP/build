@@ -6,7 +6,7 @@ namespace Venusian\Build\App;
 final readonly class Manifest
 {
     /**
-     * @param  list<string>  $sketches  every registered sketch name
+     * @param  string  $entry  build.json entry: the command the packaged app runs, a script at the app root and its arguments
      * @param  list<string>  $extensions  extension names the app requires
      * @param  list<string>  $targets  empty means the machine running the build
      * @param  array<string, string>  $env  the packaged app's .env: the app's .env, build.env over it, less build.env_except, APP_ID always
@@ -15,16 +15,12 @@ final readonly class Manifest
      * @param  array<string, string>  $permissions  build.json permissions: permission => the sentence macOS shows when it asks
      * @param  array{driver: string, database: string}|null  $database  config/database.php's default connection: its driver and database
      * @param  array<string, list<string>>  $uses  extension => packages whose code calls it; filled by the build's scan
-     * @param  string|null  $entry  the main application's entry script, relative to the app; the packaged app runs it, and null runs the sketch
-     * @param  string|null  $release  the build.json release being built; null when build.json has none
-     * @param  string  $composer  the composer file the stage installs from, relative to the app: the release's, else composer.json
      */
     public function __construct(
         public string $name,
         public string $id,
         public string $version,
-        public ?string $sketch,
-        public array $sketches,
+        public string $entry,
         public ?string $icon,
         public array $extensions,
         public array $targets,
@@ -42,9 +38,6 @@ final readonly class Manifest
         public array $permissions = [],
         public ?array $database = null,
         public array $uses = [],
-        public ?string $entry = null,
-        public ?string $release = null,
-        public string $composer = 'composer.json',
     ) {}
 
     public static function fromJson(string $json): self
@@ -55,8 +48,7 @@ final readonly class Manifest
             name: (string) $data['name'],
             id: (string) $data['id'],
             version: (string) $data['version'],
-            sketch: $data['sketch'] ?? null,
-            sketches: array_values($data['sketches'] ?? []),
+            entry: (string) $data['entry'],
             icon: $data['icon'] ?? null,
             extensions: array_values($data['extensions'] ?? []),
             targets: array_values($data['targets'] ?? []),
@@ -74,9 +66,6 @@ final readonly class Manifest
             permissions: (array) ($data['permissions'] ?? []),
             database: isset($data['database']) ? (array) $data['database'] : null,
             uses: (array) ($data['uses'] ?? []),
-            entry: $data['entry'] ?? null,
-            release: $data['release'] ?? null,
-            composer: (string) ($data['composer'] ?? 'composer.json'),
         );
     }
 
@@ -84,6 +73,12 @@ final readonly class Manifest
     public function with(array $overrides): self
     {
         return new self(...array_merge(get_object_vars($this), $overrides));
+    }
+
+    /** @return list<string> entry as the packaged binary runs it: the script, then its arguments, split at whitespace */
+    public function command(): array
+    {
+        return preg_split('/\s+/', trim($this->entry), flags: PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     /** The name as a file name: lower case, runs of anything but letters and digits become one dash. */

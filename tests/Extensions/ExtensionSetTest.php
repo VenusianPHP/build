@@ -46,14 +46,13 @@ it('points iconv, bz2 and ldap at the directories it is given, and uses plain fl
         ->and($linux)->toContain('--with-iconv', '--with-bz2', '--with-ldap');
 });
 
-it('leaves GTK, Qt and GStreamer out of a macOS build, keeps Raven and AVKit, and says why', function () {
-    [$names, , $packages] = (new ExtensionSet($this->sources, 'darwin', $this->dirs))->resolve(['appkit', 'avkit', 'gstreamer', 'gtk', 'qt', 'raven'], false, $this->report);
+it('leaves GTK and Qt out of a macOS build and says why', function () {
+    [$names, , $packages] = (new ExtensionSet($this->sources, 'darwin', $this->dirs))->resolve(['appkit', 'gtk', 'qt'], false, $this->report);
 
-    expect($names)->toContain('appkit', 'avkit', 'raven')->not->toContain('gtk')->not->toContain('qt')->not->toContain('gstreamer')
-        ->and(array_column($packages, 'name'))->toBe(['kqueue', 'multicurl', 'appkit', 'avkit', 'raven'])
-        ->and($this->lines)->toContain('Leaving out gtk: a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing')
-        ->and($this->lines)->toContain('Leaving out qt: a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing')
-        ->and($this->lines)->toContain("Leaving out gstreamer: it links Homebrew's GStreamer, which a macOS build does not ship; AVKit plays video there");
+    expect($names)->toContain('appkit')->not->toContain('gtk')->not->toContain('qt')
+        ->and(array_column($packages, 'name'))->toBe(['kqueue', 'multicurl', 'appkit'])
+        ->and($this->lines)->toContain('Leaving out gtk: a macOS build ships AppKit; GTK and Qt run on a Mac from source for testing')
+        ->and($this->lines)->toContain('Leaving out qt: a macOS build ships AppKit; GTK and Qt run on a Mac from source for testing');
 });
 
 it('refuses a php-src extension a macOS build has no library for', function () {

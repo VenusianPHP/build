@@ -2,7 +2,6 @@
 
 namespace Venusian\Build\Console;
 
-use RuntimeException;
 use Venusian\Build\App\BuildJson;
 use Venusian\Build\App\Manifest;
 use Venusian\Build\Hosts\UserConfig;
@@ -14,34 +13,29 @@ use function Laravel\Prompts\text;
  * The questions before a build, each defaulted from the manifest so a
  * second run is Enter all the way; signing() asks once per machine how
  * macOS builds sign. Without a terminal the defaults stand.
- * The id is never asked: config/app.php owns it.
+ * The id and the entry are never asked: config/app.php owns the id, and
+ * build.json's entry is the app's to name.
  */
 final class Interview
 {
     public function ask(Manifest $manifest, bool $interactive): Manifest
     {
         if (! $interactive) {
-            return $this->settled($manifest);
+            return $manifest;
         }
 
         $name = text(label: 'App name', default: $manifest->name, required: true);
         $version = text(label: 'Version', default: $manifest->version, required: true, validate: fn (string $v): ?string => preg_match(BuildJson::VERSION, $v) ? null : 'Start with a digit; use only digits, letters, . ~ + and - (Debian takes it as the package version).');
 
-        $sketch = $manifest->sketch;
-        if (is_null($manifest->entry) && is_null($sketch) && count($manifest->sketches) > 1) {
-            $sketch = (string) select(label: 'Sketch the app runs', options: $manifest->sketches);
-        }
-
         $author = $manifest->author !== '' ? $manifest->author : text(label: 'Author', placeholder: 'Name <email>', required: true);
         $summary = $manifest->summary !== '' ? $manifest->summary : text(label: 'One-line summary', required: true);
 
-        return $this->settled($manifest->with([
+        return $manifest->with([
             'name' => $name,
             'version' => $version,
-            'sketch' => $sketch,
             'author' => $author,
             'summary' => $summary,
-        ]));
+        ]);
     }
 
     /**
@@ -53,7 +47,7 @@ final class Interview
     {
         $answers = ['id' => $after->id];
 
-        foreach (['name', 'version', 'sketch', 'author', 'summary'] as $key) {
+        foreach (['name', 'version', 'author', 'summary'] as $key) {
             if ($before->{$key} !== $after->{$key}) {
                 $answers[$key] = $after->{$key};
             }
@@ -103,16 +97,5 @@ final class Interview
         preg_match_all('/"(Developer ID Application: [^"]+)"/', $security_output, $matches);
 
         return array_values(array_unique($matches[1]));
-    }
-
-    private function settled(Manifest $manifest): Manifest
-    {
-        if (is_null($manifest->entry) && is_null($manifest->sketch)) {
-            throw new RuntimeException($manifest->sketches === []
-                ? 'No main application and no sketch under app/Runner/Sketches; a packaged app runs its main application or one sketch.'
-                : 'Several sketches ('.implode(', ', $manifest->sketches).'): set sketch in build.json, or run with a terminal to choose.');
-        }
-
-        return $manifest;
     }
 }

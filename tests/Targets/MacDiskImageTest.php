@@ -14,7 +14,7 @@ beforeEach(function () {
     $this->root = sys_get_temp_dir().'/venusian-dmg-'.bin2hex(random_bytes(4));
     mkdir($this->root.'/build/Star Gazer.app/Contents', 0777, true);
     $this->mac = new FakeMac;
-    $this->manifest = Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'sketch' => 's', 'sketches' => [], 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root]));
+    $this->manifest = Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'entry' => 'rocket s', 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root]));
 });
 
 afterEach(function () {

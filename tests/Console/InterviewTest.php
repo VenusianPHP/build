@@ -8,12 +8,12 @@ use Venusian\Build\Console\Interview;
 use Venusian\Build\Hosts\UserConfig;
 
 /*
- * The interview: name, version, sketch when several and no main application,
- * author and summary when empty; signing once per machine. Enter keeps every default. The
+ * The interview: name, version, author and summary when empty; signing
+ * once per machine. Never the entry, which build.json names. Enter keeps every default. The
  * answers that changed, plus the id, go back to build.json.
  */
 $manifest = fn (array $over = []): Manifest => Manifest::fromJson(json_encode([
-    'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.0.0', 'sketch' => 'stargazer', 'sketches' => ['stargazer'],
+    'name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.0.0', 'entry' => 'rocket stargazer',
     'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => '/app',
     'author' => 'A <a@b.c>', 'summary' => 'Sky', ...$over,
 ]));
@@ -41,22 +41,13 @@ it('lists the changed answers and the id for build.json', function () use ($mani
     expect(Interview::answers($before, $after))->toBe(['id' => 'com.venusian.star-gazer', 'name' => 'Night Sky', 'version' => '2.0.0']);
 });
 
-it('refuses several sketches without a terminal', function () use ($manifest) {
-    (new Interview)->ask($manifest(['sketch' => null, 'sketches' => ['a', 'b']]), false);
-})->throws(RuntimeException::class, 'Several sketches (a, b): set sketch in build.json');
-
-it('asks for no sketch when the app runs its main application, with a terminal or without', function () use ($manifest) {
+it('asks nothing about the entry, and keeps it as build.json names it, with a terminal or without', function () use ($manifest) {
     Prompt::fake([Key::ENTER, Key::ENTER]);
-    $main = $manifest(['sketch' => null, 'sketches' => ['hello-world', 'stargazer'], 'entry' => 'stargazer']);
 
-    expect((new Interview)->ask($main, true)->entry)->toBe('stargazer')
-        ->and((new Interview)->ask($main, false)->sketch)->toBeNull()
-        ->and(Prompt::strippedContent())->not->toContain('Sketch the app runs');
+    expect((new Interview)->ask($manifest(['entry' => 'rocket']), true)->entry)->toBe('rocket')
+        ->and((new Interview)->ask($manifest(['entry' => 'rocket']), false)->entry)->toBe('rocket');
+    Prompt::assertStrippedOutputDoesntContain('Sketch');
 });
-
-it('refuses an app with neither a main application nor a sketch', function () use ($manifest) {
-    (new Interview)->ask($manifest(['sketch' => null, 'sketches' => []]), false);
-})->throws(RuntimeException::class, 'No main application and no sketch under app/Runner/Sketches; a packaged app runs its main application or one sketch.');
 
 it('refuses a version Debian would not take and asks again', function () use ($manifest) {
     // The default 1.0.0 is in the field; "_" makes it 1.0.0_, refused; backspace restores 1.0.0.

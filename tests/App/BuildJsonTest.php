@@ -4,8 +4,9 @@ use Symfony\Component\Filesystem\Filesystem;
 use Venusian\Build\App\BuildJson;
 
 /*
- * build.json: the app's build facts, every key defaulted, unknown keys and
- * bad values refused by name, answers written back without losing keys.
+ * build.json: the app's build facts, entry required and every other key
+ * defaulted, unknown keys and bad values refused by name, answers written
+ * back without losing keys.
  */
 beforeEach(function () {
     $this->root = sys_get_temp_dir().'/venusian-buildjson-'.bin2hex(random_bytes(4));
@@ -16,14 +17,33 @@ afterEach(function () {
     (new Filesystem)->remove($this->root);
 });
 
-it('answers every default without a file', function () {
-    $values = (new BuildJson($this->root))->read();
+it('answers every default but entry when entry is all the file names', function () {
+    file_put_contents($this->root.'/build.json', '{"entry": "main"}');
 
-    expect($values)->toBe(BuildJson::DEFAULTS);
+    expect((new BuildJson($this->root))->read())->toBe(['entry' => 'main'] + BuildJson::DEFAULTS);
 });
 
+it('refuses no build.json, and one without entry, since entry is required', function (?string $json) {
+    if (! is_null($json)) {
+        file_put_contents($this->root.'/build.json', $json);
+    }
+
+    expect(fn () => (new BuildJson($this->root))->read())->toThrow(RuntimeException::class, "build.json has no entry; set it to the script at the app's root that the packaged app runs, such as main, rocket or computer.");
+})->with([
+    'no file' => [null],
+    'no entry' => ['{"version": "1.0.0"}'],
+    'empty entry' => ['{"entry": "  "}'],
+    'not a string' => ['{"entry": ["main"]}'],
+]);
+
+it('takes any command as entry, as written', function (string $entry) {
+    file_put_contents($this->root.'/build.json', json_encode(['entry' => $entry]));
+
+    expect((new BuildJson($this->root))->read()['entry'])->toBe($entry);
+})->with(['main', 'rocket', 'rocket hello-world', 'computer', 'computer queue:work', 'my-app']);
+
 it('merges the file over the defaults and tolerates $schema', function () {
-    file_put_contents($this->root.'/build.json', '{"$schema": "x", "id": "com.venusian.stargazer", "version": "1.2.0", "targets": ["linux-arm64"]}');
+    file_put_contents($this->root.'/build.json', '{"$schema": "x", "entry": "main", "id": "com.venusian.stargazer", "version": "1.2.0", "targets": ["linux-arm64"]}');
 
     $values = (new BuildJson($this->root))->read();
 
@@ -35,25 +55,25 @@ it('merges the file over the defaults and tolerates $schema', function () {
 });
 
 it('refuses an unknown key by name', function () {
-    file_put_contents($this->root.'/build.json', '{"extentions": ["gtk"]}');
+    file_put_contents($this->root.'/build.json', '{"entry": "main", "extentions": ["gtk"]}');
 
     (new BuildJson($this->root))->read();
 })->throws(RuntimeException::class, 'build.json has no key "extentions"');
 
 it('refuses an id that is not reverse-DNS', function () {
-    file_put_contents($this->root.'/build.json', '{"id": "stargazer"}');
+    file_put_contents($this->root.'/build.json', '{"entry": "main", "id": "stargazer"}');
 
     (new BuildJson($this->root))->read();
 })->throws(RuntimeException::class, 'build.json id "stargazer" must be reverse-DNS');
 
 it('refuses a target it does not know', function () {
-    file_put_contents($this->root.'/build.json', '{"targets": ["windows-x86_64"]}');
+    file_put_contents($this->root.'/build.json', '{"entry": "main", "targets": ["windows-x86_64"]}');
 
     (new BuildJson($this->root))->read();
 })->throws(RuntimeException::class, 'build.json targets: windows-x86_64 is not one of macos-arm64, linux-arm64, linux-x86_64');
 
 it('refuses a version Debian would not take', function () {
-    file_put_contents($this->root.'/build.json', '{"version": "v1"}');
+    file_put_contents($this->root.'/build.json', '{"entry": "main", "version": "v1"}');
 
     (new BuildJson($this->root))->read();
 })->throws(RuntimeException::class, 'build.json version "v1" must start with a digit');
@@ -82,18 +102,19 @@ it('creates the file on write when there was none', function () {
     expect(json_decode(file_get_contents($this->root.'/build.json'), true)['name'])->toBe('Stargazer');
 });
 
-it('says where sign, php and repository went', function (string $key, string $message) {
-    file_put_contents($this->root.'/build.json', json_encode([$key => 'x']));
+it('says where sign, php, repository and sketch went', function (string $key, string $message) {
+    file_put_contents($this->root.'/build.json', json_encode(['entry' => 'main', $key => 'x']));
 
     expect(fn () => (new BuildJson($this->root))->read())->toThrow(RuntimeException::class, $message);
 })->with([
     ['sign', 'build.json sign moved to ~/.venusian/build/config.json as macos.sign'],
     ['php', 'build.json php is gone: macOS builds compile their PHP'],
     ['repository', 'build.json repository is gone: macOS builds compile their PHP'],
+    ['sketch', 'build.json sketch is gone: entry names the command the packaged app runs, so a sketch is part of it, such as "entry": "rocket hello-world".'],
 ]);
 
 it('takes a build number and permissions', function () {
-    file_put_contents($this->root.'/build.json', '{"build": 42, "permissions": {"camera": "Shows the sky through the webcam"}}');
+    file_put_contents($this->root.'/build.json', '{"entry": "main", "build": 42, "permissions": {"camera": "Shows the sky through the webcam"}}');
 
     $values = (new BuildJson($this->root))->read();
 
@@ -101,7 +122,7 @@ it('takes a build number and permissions', function () {
 });
 
 it('refuses a bad build number, permission or category by name', function (string $json, string $message) {
-    file_put_contents($this->root.'/build.json', $json);
+    file_put_contents($this->root.'/build.json', json_encode(['entry' => 'main'] + json_decode($json, true)));
 
     expect(fn () => (new BuildJson($this->root))->read())->toThrow(RuntimeException::class, $message);
 })->with([
@@ -110,12 +131,6 @@ it('refuses a bad build number, permission or category by name', function (strin
     ['{"permissions": ["camera"]}', 'build.json permissions must be an object of permission: the sentence macOS shows when it asks.'],
     ['{"permissions": {"location": "x"}}', 'build.json permissions: location is not one of camera, microphone, bluetooth.'],
     ['{"permissions": {"camera": ""}}', 'build.json permissions: camera needs the sentence macOS shows when it asks.'],
-    ['{"releases": ["macos"]}', 'build.json releases must be an object of name: {"targets": [...], "composer": ..., "env_file": ...}.'],
-    ['{"releases": {"MacOS": {"targets": ["macos-arm64"]}}}', 'build.json releases: "MacOS" must be lower case letters, digits and -, such as macos-appkit.'],
-    ['{"releases": {"macos": {"targets": ["macos-x86_64"]}}}', 'build.json releases: macos targets must be a list from macos-arm64, linux-arm64, linux-x86_64.'],
-    ['{"releases": {"macos": {"targets": []}}}', 'build.json releases: macos targets must be a list from macos-arm64, linux-arm64, linux-x86_64.'],
-    ['{"releases": {"macos": {"targets": ["macos-arm64"], "lock": "x"}}}', 'build.json releases: macos has no key "lock"; the keys are targets, composer, env_file.'],
-    ['{"releases": {"macos": {"targets": ["macos-arm64"], "composer": ""}}}', 'build.json releases: macos composer must be a file in the app.'],
     ['{"category": "Games"}', 'build.json category Games is not a freedesktop main category: AudioVideo, Development, Education, Game, Graphics, Network, Office, Science, Settings, System, Utility.'],
 ]);
 
@@ -125,5 +140,5 @@ it('has a schema that describes exactly the keys it reads', function () {
     expect(array_keys($schema['properties']))->toEqualCanonicalizing(['$schema', ...array_keys(BuildJson::DEFAULTS)])
         ->and($schema['properties']['category']['enum'])->toBe(BuildJson::CATEGORIES)
         ->and(array_keys($schema['properties']['permissions']['properties']))->toBe(BuildJson::PERMISSIONS)
-        ->and(array_keys($schema['properties']['releases']['additionalProperties']['properties']))->toBe(BuildJson::RELEASE_KEYS);
+        ->and($schema['required'])->toBe(['entry']);
 });

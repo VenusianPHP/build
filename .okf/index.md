@@ -6,7 +6,7 @@ generated: { by: "claude-fable-5-1", at: "2026-10-08T00:00:00Z" }
 
 # venusian/build Knowledge Bundle
 
-Package knowledge for `venusian/build` 0.11.1: the `venusian build` tool that compiles a Venusian app into a signed `.app` in a `.dmg` for macOS 14+ and a `.deb` for Linux. Read this index first; open only the concepts needed.
+Package knowledge for `venusian/build` 0.11.0: the `venusian build` tool that compiles a Venusian app into a signed `.app` in a `.dmg` for macOS 14+ and a `.deb` for Linux. Read this index first; open only the concepts needed.
 
 **Trust rule:** concepts an agent creates stay `draft` until a human verifies them. Behavioural claims name the Pest test that backs them.
 **Scope:** this package only. Packaged-mode paths live in `venusian/framework`'s bundle; tool discovery and `install:sdk` in `venusian/installer`'s.

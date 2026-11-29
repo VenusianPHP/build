@@ -34,17 +34,17 @@ it('names each missing piece of a Venusian app', function () {
 });
 
 it('reads a manifest and overrides fields', function () {
-    $manifest = Manifest::fromJson('{"name":"Stargazer","id":"com.venusian.stargazer","version":"0.1.0","sketch":null,"sketches":["stargazer"],"icon":null,"extensions":["appkit"],"targets":["macos-arm64"],"base_path":"/app"}');
+    $manifest = Manifest::fromJson('{"name":"Stargazer","id":"com.venusian.stargazer","version":"0.1.0","entry":"rocket","icon":null,"extensions":["appkit"],"targets":["macos-arm64"],"base_path":"/app"}');
 
-    expect($manifest->sketch)->toBeNull()
-        ->and($manifest->with(['sketch' => 'stargazer', 'version' => '1.0.0'])->sketch)->toBe('stargazer')
+    expect($manifest->entry)->toBe('rocket')
+        ->and($manifest->with(['entry' => 'computer queue:work', 'version' => '1.0.0'])->command())->toBe(['computer', 'queue:work'])
         ->and($manifest->with(['version' => '1.0.0'])->version)->toBe('1.0.0')
         ->and($manifest->with(['version' => '1.0.0'])->name)->toBe('Stargazer')
         ->and($manifest->kebab())->toBe('stargazer');
 });
 
 it('kebabs the name for file names', function () {
-    $manifest = Manifest::fromJson('{"name":"Star  Gazer 2!","id":"x","version":"1","sketch":"s","sketches":[],"icon":null,"extensions":[],"targets":[],"base_path":"/app"}');
+    $manifest = Manifest::fromJson('{"name":"Star  Gazer 2!","id":"x","version":"1","entry":"rocket s","icon":null,"extensions":[],"targets":[],"base_path":"/app"}');
 
     expect($manifest->kebab())->toBe('star-gazer-2');
 });

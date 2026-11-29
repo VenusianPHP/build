@@ -46,7 +46,7 @@ beforeEach(function () {
             $machine,
         );
     };
-    $this->manifest = Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'sketch' => 's', 'sketches' => ['s'], 'icon' => null, 'extensions' => ['appkit'], 'targets' => ['macos-arm64'], 'base_path' => $this->root]));
+    $this->manifest = Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.star-gazer', 'version' => '1.2.3', 'entry' => 'rocket s', 'icon' => null, 'extensions' => ['appkit'], 'targets' => ['macos-arm64'], 'base_path' => $this->root]));
     $this->lines = [];
     $this->report = function (string $line): void {
         $this->lines[] = $line;
@@ -102,20 +102,14 @@ it('signs the image but says it is not notarized without a profile', function ()
         ->and($this->lines)->toContain('Not notarized: no macos.notary_profile in ~/.venusian/build/config.json, and Gatekeeper refuses a downloaded .dmg until Apple notarizes it. Create a profile with xcrun notarytool store-credentials <name>.');
 });
 
-it('refuses GTK or Qt without AppKit or Raven', function () {
+it('refuses GTK or Qt without AppKit', function () {
     ($this->build)($this->manifest->with(['extensions' => ['gtk']]));
-})->throws(RuntimeException::class, 'macos-arm64 ships AppKit and Raven apps: Star Gazer requires gtk but neither appkit nor raven; require jovian/venusian-appkit or jovian/venusian-raven (GTK and Qt run on a Mac from source for testing).');
-
-it('builds an app with Raven and Qt, leaving Qt out', function () {
-    ($this->build)($this->manifest->with(['extensions' => ['qt', 'raven']]));
-
-    expect($this->lines)->toContain('Leaving out qt: a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing');
-});
+})->throws(RuntimeException::class, 'macos-arm64 ships AppKit apps: Star Gazer requires gtk but not appkit; require jovian/venusian-appkit (GTK and Qt run on a Mac from source for testing).');
 
 it('builds an app with AppKit and GTK, leaving GTK out', function () {
     ($this->build)($this->manifest->with(['extensions' => ['appkit', 'gtk']]));
 
-    expect($this->lines)->toContain('Leaving out gtk: a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing');
+    expect($this->lines)->toContain('Leaving out gtk: a macOS build ships AppKit; GTK and Qt run on a Mac from source for testing');
 });
 
 it('signs the Vulkan pair before the bundle', function () {

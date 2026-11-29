@@ -6,7 +6,7 @@ use Venusian\Build\Sources\Sources;
 
 /**
  * Sources over a fake Packagist: every php-io-extensions name has one v0.11.0
- * release at ref-<name> with php-ext metadata (raven builds from lib/, appkit
+ * release at ref-<name> with php-ext metadata (multicurl builds from ext/, appkit
  * is darwin only, kqueue excludes linux) and no 0.11.x-dev branch; gtk, multicurl
  * and qt declare apt packages; downloads write "A:<url>".
  */
@@ -15,7 +15,7 @@ final class FakeSources
     public static function packagist(string $url): string
     {
         if (str_starts_with($url, 'https://www.php.net/releases/')) {
-            return json_encode(['version' => '8.4.28']);
+            return json_encode(['version' => '8.4.26']);
         }
         if (str_starts_with($url, 'https://packagist.org/search.json')) {
             return json_encode(['results' => []]);
@@ -40,7 +40,7 @@ final class FakeSources
             'version' => 'v0.11.0',
             'dist' => ['url' => "https://x/{$name}.zip", 'reference' => "ref-{$name}"],
             'php-ext' => [
-                'build-path' => $name === 'raven' ? 'lib' : null,
+                'build-path' => $name === 'multicurl' ? 'ext' : null,
                 'configure-options' => [['name' => "enable-{$name}"]],
                 'os-families' => $name === 'appkit' ? ['darwin'] : null,
                 'os-families-exclude' => $name === 'kqueue' ? ['linux'] : null,

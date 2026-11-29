@@ -30,16 +30,16 @@
 
 * **Any php-ext package, and the invoking PHP**: `build.json` `extensions` names any php-ext package on Packagist in full (`phpredis/phpredis`, `pecl/parallel`), compiled under its declared extension name at its newest stable tag; an unknown plain name lists Packagist's php-ext hits. The runtime follows the PHP running the build again (thread safety, newest release of its minor; `zts` only overrides), as Angel asked on 2026-10-08; build.json's `zts: false` default had dropped that. [Build pipeline](core/build-pipeline.md) step 7.
 
-## 2026-11-28
+## 2026-11-29
 
-* **Version**: 0.11.1; PHP `~8.4.27||^8.5.12`, the framework's floor. [Package](orientation/package.md)
+* **0.11.0**: PHP `~8.4.27||^8.5.12`, extensions from the 0.11 line, SAPI v0.11.1; multicurl replaces pcurl in the base set, since framework 0.11's async HTTP driver calls multicurl; `extension-symbols.json` merged under the Mac's PHP 8.4 with the 0.11 catalog loaded. The version stays on the 0.11 line that `venusian install:sdk` requires. [Package](orientation/package.md), [Build pipeline](core/build-pipeline.md) targets and step 7.
 
-* **Main applications**: an app whose `bootstrap/main.php` calls `withMainApplication()` is packaged by its entry script (`build.json` `entry`, else the one root script requiring `bootstrap/main.php`); the stub exits with `handleApplication()`'s status; the boot check and seed bootstrap the app kernel without `activate()`. Apps without one keep `rocket <sketch>`, and a main application's app no longer has its only sketch picked. [Build pipeline](core/build-pipeline.md) steps 3, 5 and 6.
+* **Any app, by `entry`**: `build.json` `entry` is required: the command the packaged app runs, a script at the app root and its arguments (`main`, `rocket`, `rocket hello-world`, `computer queue:work`). The stub runs it as written; `sketch`, the sketch question and the refusal of an app without a sketch are gone. The boot check bootstraps the app without running its entry. [Build pipeline](core/build-pipeline.md) steps 2 to 6.
 
-* **0.11 extensions**: the 0.11 line, SAPI v0.11.1; multicurl replaces pcurl and rasterize leaves the base set; macOS ships appkit and raven and leaves out gtk, qt and gstreamer with the reason. `extension-symbols.json` regenerated on the Mac's NTS and ZTS PHP 8.4. [Build pipeline](core/build-pipeline.md) targets and step 7.
+* **Any database**: the sqlite-only refusal is gone; the build seeds only the sqlite file the app owns, and the boot check opens the default connection only when it did. [Build pipeline](core/build-pipeline.md) steps 5 and 6.
 
-* **Assets**: the app's top-level `assets/` ships as real files beside the phar (`.app` `Contents/Resources/assets`, `.deb` `/usr/lib/<kebab>/assets`), never in it, where the framework's `assetPath()` reads it: native loaders cannot open `phar://`. [Build pipeline](core/build-pipeline.md) steps 5, 9 and 10.
+* **Assets**: the app's top-level `assets/` ships as real files beside the phar (`.app` `Contents/Resources/assets`, `.deb` `/usr/lib/<kebab>/assets`), never in it, where framework 0.11's `assetPath()` reads it. [Build pipeline](core/build-pipeline.md) steps 5, 6, 9 and 10.
 
-* **Releases**: `build.json` `releases` (`targets`, `composer`, `env_file`) and `--release`; the stage installs from the release's composer file and its lock or none, and the installed packages' `ext-*` and `jovian/*` packages join the manifest. Env files never ship in the phar. [Build pipeline](core/build-pipeline.md) steps 2a, 3 and 5.
+* **Fix**: the stage's `composer install` ignores `ext-*` platform requirements (`--ignore-platform-req=ext-*`), as its comment always said: an app requiring an extension the PHP running the build lacks (ext-epoll for a Linux target, built on a Mac) failed to install. The PHP version is still checked; the build compiles every required extension into the target's runtime. [Build pipeline](core/build-pipeline.md) step 5.
 
-* **Fix**: the stage's `composer install` ignores `ext-*` platform requirements (`--ignore-platform-req=ext-*`), as its comment always said: a Linux release requiring ext-epoll failed to install on the Mac building it. The PHP version is still checked against the PHP running the build; the build compiles every required extension into the target's runtime. [Build pipeline](core/build-pipeline.md) step 5.
+* **Base set**: rasterize leaves the base set, which is now what every app needs and nothing more: the framework's extensions, the OS's loop backend and multicurl. Nothing in framework 0.11 or topside calls rasterize; an app that does gets it from its lock, `build.json` `extensions` or the scan. [Build pipeline](core/build-pipeline.md) targets and step 7.

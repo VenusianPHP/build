@@ -129,7 +129,7 @@ final class DebTarget implements Target
             $this->docker->push($context, $this->image(), $volume, $tar);
             $report(trim($this->docker->run($context, $this->image(), $volume, ['sh', 'recipe.sh'])) ?: 'Compiled');
             $report('Starting it once to check it boots');
-            // The binary runs the <binary>.phar beside it, as installed: both go to a scratch directory, never into out/, which package.sh ships.
+            // The binary runs the <binary>.phar beside it, as installed, with assets/ beside both: all go to a scratch directory, never into out/, which package.sh ships.
             try {
                 $this->docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
             } catch (RuntimeException $e) {

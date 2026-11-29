@@ -24,9 +24,8 @@ it('lets the merged map win and round-trips through JSON', function () {
 });
 
 it('ships a map that names the catalog', function () {
-    // The file alone: shipped() lays the running PHP over it, and a local extension declaring the same symbols would win there.
-    $map = SymbolMap::fromFile(dirname(__DIR__, 2).'/resources/extension-symbols.json');
+    $map = SymbolMap::shipped();
 
     expect(array_unique([...array_values($map->functions), ...array_values($map->classes)]))
-        ->toContain('dom', 'pdo_sqlite', 'imgdec', 'rasterize', 'appkit', 'kqueue', 'epoll', 'gtk', 'qt', 'glfw', 'sdl3', 'vulkan', 'multicurl');
+        ->toContain('dom', 'pdo_sqlite', 'imgdec', 'rasterize', 'appkit', 'kqueue', 'epoll', 'gtk', 'qt', 'glfw', 'sdl3', 'vulkan', 'multicurl', 'raven', 'avkit');
 });

@@ -38,7 +38,7 @@ beforeEach(function () {
     (new Filesystem)->mirror(__DIR__.'/Fixtures/app', $this->root.'/app');
     $this->lines = [];
     $this->report = function (string $line): void { $this->lines[] = $line; };
-    $this->manifest = fn (array $targets): Manifest => Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.app', 'version' => '1.0.0', 'sketch' => 'stargazer', 'sketches' => ['stargazer'], 'extensions' => [], 'targets' => $targets, 'base_path' => $this->root.'/app']));
+    $this->manifest = fn (array $targets): Manifest => Manifest::fromJson(json_encode(['name' => 'Star Gazer', 'id' => 'com.venusian.app', 'version' => '1.0.0', 'entry' => 'rocket stargazer', 'extensions' => [], 'targets' => $targets, 'base_path' => $this->root.'/app']));
     // The fixture lock names packages composer would fetch; this copy requires none and locks fresh, so the real PharBuilder packs offline.
     file_put_contents($this->root.'/app/composer.json', json_encode(['name' => 'venusian-tests/build-fixture', 'type' => 'project', 'require' => ['php' => '^8.4'], 'autoload' => ['psr-4' => ['App\\' => 'app/']]]));
     (new Process([PHP_BINARY, (new ExecutableFinder)->find('composer'), 'update', '--no-install', '--no-interaction', '--quiet'], $this->root.'/app'))->mustRun();

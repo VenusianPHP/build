@@ -9,12 +9,13 @@ Everywhere:
 - [Composer](https://getcomposer.org/download/) on your `PATH`
 - The [Venusian installer](https://github.com/VenusianPHP/installer)
 - The app's `config/app.php` has `'id' => env('APP_ID', 'com.venusian.app')` under `name` (framework 0.11 skeletons ship it)
+- A `build.json` at the app root that names its `entry`: the command the packaged app runs
 
 macOS targets, built on an Apple Silicon Mac:
 
 - The Xcode command line tools (`xcode-select --install`): clang, `codesign`, `hdiutil`, `notarytool`
 - `cmake`, `autoconf` and `pkg-config` (`brew install cmake autoconf pkg-config`): build tools only; nothing from Homebrew ships in an app
-- A macOS app's toolkit is AppKit (`jovian/venusian-appkit`) or Raven (`jovian/venusian-raven`). GTK, Qt and GStreamer run on a Mac from source for testing; a macOS build leaves them out, and refuses an app that has neither AppKit nor Raven
+- A macOS app's toolkit is AppKit (`jovian/venusian-appkit`). GTK and Qt run on a Mac from source for testing; a macOS build leaves them out, and refuses an app that has no AppKit
 
 Linux targets, built from any machine:
 
@@ -49,13 +50,12 @@ cd my-app
 venusian build
 ```
 
-The interview asks for the release to build (only when `build.json` has releases and `--release` names none), the app name, version, the sketch to run (only for an app with no main application and several sketches), the author and one-line summary while they are empty, and, once per machine when a macOS target is built, how macOS builds sign (saved to `~/.venusian/build/config.json`). Every answer defaults from `build.json` and is written back to it, so a second run is Enter all the way; `--no-interaction` takes the defaults outright. Output lands in `build/`; the build git-ignores it.
+The build reads `build.json` and builds the app it describes. The interview asks for the app name, version, the author and one-line summary while they are empty, and, once per machine when a macOS target is built, how macOS builds sign (saved to `~/.venusian/build/config.json`). Every answer defaults from `build.json` and is written back to it, so a second run is Enter all the way; `--no-interaction` takes the defaults outright. Output lands in `build/`; the build git-ignores it.
 
 ```bash
 venusian build "Night Sky"          # name argument over the manifest
 venusian build --dir=../other-app   # another app
 venusian build --no-interaction     # defaults, no terminal needed
-venusian build --release=linux-gtk  # one of build.json's releases
 ```
 
 On macOS, open `build/<kebab>-<version>-macos-arm64.dmg` and drag the app to Applications, or run `build/<Name>.app/Contents/MacOS/<kebab>` from a terminal to see its output. Started from Finder, the app's output goes to `~/Library/Logs/<kebab>/<kebab>.log`. On Linux:
@@ -69,17 +69,16 @@ apt installs the libraries the `.deb` depends on; a windowed app appears in the 
 
 ## build.json
 
-Optional, at the app root, committed with the app. Every key has a default; an unknown key is refused by name. Editors validate it against [`schema/build.schema.json`](schema/build.schema.json) through the `$schema` line the build writes.
+At the app root, committed with the app. `entry` is required; every other key has a default; an unknown key is refused by name. Editors validate it against [`schema/build.schema.json`](schema/build.schema.json) through the `$schema` line the build writes.
 
 ```json
 {
     "$schema": "https://raw.githubusercontent.com/VenusianPHP/build/main/schema/build.schema.json",
+    "entry": "main",
     "id": null,
     "name": null,
     "version": "0.1.0",
     "build": 1,
-    "entry": null,
-    "sketch": null,
     "icon": null,
     "summary": "",
     "description": "",
@@ -91,18 +90,16 @@ Optional, at the app root, committed with the app. Every key has a default; an u
     "extensions": [],
     "targets": [],
     "env": {},
-    "env_except": [],
-    "releases": {}
+    "env_except": []
 }
 ```
 
 | Key | Meaning |
 |---|---|
+| `entry` | Required. The command the packaged app runs: a script at the app root, then the arguments it always gets, separated by spaces. The binary runs it as written, the way `php <script> <arguments>` would, with the binary's own arguments after them: `main`, `rocket`, `rocket hello-world`, `computer`, `computer queue:work` or an app's own script. A `build.json` without it stops the build |
 | `id` | Reverse-DNS identity. The app's identity is `config/app.php` `app.id` (`APP_ID`); `build.json` may repeat it and must then match |
 | `name` | Display name; `null` uses `app.name` |
 | `version` | Starts with a digit: Debian takes it as the package version |
-| `entry` | The main application's entry script, relative to the app. Left out, an app whose `bootstrap/main.php` calls `withMainApplication()` runs the one root script that requires `bootstrap/main.php` (`main` in the skeleton); name it when there are several |
-| `sketch` | The sketch the packaged app runs when it has no main application; the only one, or asked when several. Set, it runs in place of the main application |
 | `icon` | Square PNG relative to the app, at least 16 px; 1024 px serves both: the `.deb` gets every hicolor size from 16 to 512 the source covers |
 | `summary`, `description` | One line, and paragraphs separated by blank lines: the package description and the AppStream entry |
 | `author` | `Name <email>`, the `.deb` maintainer; required for Linux targets |
@@ -113,29 +110,21 @@ Optional, at the app root, committed with the app. Every key has a default; an u
 | `build` | Whole number, one more each release: the `.app`'s `CFBundleVersion` |
 | `permissions` | macOS: `camera`, `microphone`, `bluetooth`, each with the sentence macOS shows when it asks; the `.app` gets the usage string and the hardened-runtime device entitlement |
 | `targets` | From `macos-arm64`, `linux-arm64`, `linux-x86_64`; `[]` is the machine running the build |
-| `env`, `env_except` | Over the app's `.env` (or the release's env file) in the packaged app, and keys left out (`DB_PASSWORD`) |
-| `releases` | Builds of the app for one platform and toolkit each, by name: `targets` (in place of `targets`), `composer` (the composer file it installs from, with the lock Composer keeps beside it: `foo.json`, `foo.lock`; `composer.json` left out) and `env_file` (written into the packaged `.env` in place of `.env`). `--release <name>` builds one; `env` and `extensions` apply to every release |
+| `env`, `env_except` | Over the app's `.env` in the packaged app, and `.env` keys left out (`DB_PASSWORD`) |
 
-An app with a composer file and an env file per platform and toolkit names each pair as a release:
-
-```json
-"releases": {
-    "macos-appkit": {"targets": ["macos-arm64"], "composer": "composer/composer-macos-appkit.json", "env_file": "env/macos-appkit.env"},
-    "linux-gtk": {"targets": ["linux-arm64", "linux-x86_64"], "composer": "composer/composer-linux-gtk.json", "env_file": "env/linux-gtk.env"}
-}
-```
+An app that ships several builds, one per platform or toolkit, keeps them out of `build.json`: its CI moves the composer file and env file each build uses to `composer.json` and `.env` at the app root, runs `composer install`, then runs `venusian build`.
 
 When `build.json` and `app.id` disagree the build stops: `build.json names {id} but config/app.php resolves app.id to {app_id}; make them match, the toolkit engines get pissy when app ids don't match.`
 
 ## What a build does
 
 1. Checks the directory is a Venusian app (`composer.json` requires `venusian/framework`, `computer`, `bootstrap/app.php`).
-2. Reads the manifest: `build.json` over the defaults (a release's target, composer file and env file over them), `app.name` and `app.id`, the main application's entry script, sketches under `app/Runner/Sketches`, every `ext-*` the packages in the lock require and the app's own in its composer file (a lock not yet updated for one still builds it), the default database connection; a `jovian/*` toolkit package in the lock makes the app windowed.
-3. Packs `<kebab>.phar` once: the app as git would publish it (tracked and untracked files `.gitignore` leaves in, less `export-ignore` in `.gitattributes`), without `vendor`, `storage`, `tests`, caches, `assets` and env files; `composer install --no-dev` in a stage from the composer file (and its lock, or none), each path-repository package replaced by what its own repository publishes, then an authoritative classmap; the installed packages' `ext-*` requirements and any `jovian/*` package join the manifest, so a release with no lock still compiles what it needs; a `.env` of the env file with `build.env` over it, `build.env_except` left out and `APP_ID` always set (a packaged app has no other environment). The stub runs the main application's entry script and exits with its status, or `rocket <sketch>` for an app with none; named a script inside the phar as its first argument, it runs that script (how the framework's process pools get workers).
+2. Reads the manifest: `build.json` over the defaults, its `entry` (a script at the app root, or the build stops), `app.name` and `app.id`, every `ext-*` in `composer.lock` (the packages' and the app's own), the default database connection; a `jovian/*` toolkit package in the lock makes the app windowed.
+3. Packs `<kebab>.phar` once: the app as git would publish it (tracked and untracked files `.gitignore` leaves in, less `export-ignore` in `.gitattributes`), without `vendor`, `storage`, `tests`, caches, `assets` and `.env`; an entry script the app does not publish stops the build; `composer install --no-dev` in a stage, each path-repository package replaced by what its own repository publishes, then an authoritative classmap; a `.env` of the app's `.env` with `build.env` over it, `build.env_except` left out and `APP_ID` always set (a packaged app has no other environment); the stub runs `entry` with its arguments, then the binary's, or, named a script inside the phar as its first argument, that script (how the framework's process pools get workers).
    The app's `assets/` ships as real files beside the phar, never in it: native image, font and sound loaders cannot open `phar://` paths, and the framework's `asset_path()` finds them there.
-   A packaged app's database is sqlite for now; another default connection stops the build. A sqlite app whose connection names `database/database.sqlite` ships a fresh one, migrated from `database/migrations` as the build runs; the developer's own file never ships. On first run it is copied to the app's data directory, where it is writable; a `DB_DATABASE` in the app's `.env` names the developer's machine and is left out of the packaged one.
+   Any default database connection packs. A sqlite app whose connection names `database/database.sqlite` ships a fresh one, migrated from `database/migrations` as the build runs; the developer's own file never ships. On first run it is copied to the app's data directory, where it is writable; a `DB_DATABASE` in the app's `.env` names the developer's machine and is left out of the packaged one.
 4. Scans the packed code for calls into PHP extensions (`resources/extension-symbols.json`, regenerated with `bin/extension-symbols`). A call in the app's own code adds its extension and says so: `Adding intl: app/Money.php uses NumberFormatter`; a sqlite default connection adds pdo_sqlite. Calls in `vendor` only are reported, `Vendor code also calls, not compiled in: …`, since a package's guarded call is not a need; add one to `build.json` `extensions` when the app needs it.
-5. Hands the phar to every target in `build.targets` this machine can build, reporting the others with the reason. Each target runs the built binary once, with HOME in a temporary directory, on the packed `.venusian-boot-check.php`: it bootstraps the main application without activating it (no window opens), or builds the sketch, and opens its database. An app that fails there stops the build with what it said, instead of on a user's first launch.
+5. Hands the phar to every target in `build.targets` this machine can build, reporting the others with the reason. Each target runs the built binary once, with HOME in a temporary directory, on the packed `.venusian-boot-check.php`: it bootstraps the app without running its entry, so no window opens and no service starts, and opens the database the build seeded; a server database is not on the build machine. An app that fails there stops the build with what it said, instead of on a user's first launch.
 
 macOS (`macos-arm64`, on an Apple Silicon Mac):
 
@@ -153,7 +142,7 @@ Linux (`linux-arm64`, `linux-x86_64`, on a docker context of that CPU):
 
 A first Linux build on a host builds the image, which compiles GLFW, SDL3 and libjpeg-turbo, then compiles PHP: a few minutes. A new extension set recompiles: about a minute on a Ryzen gaming PC, about five on a Jetson Orin Nano. A build of the same set repackages in about half a minute per host.
 
-The packaged app writes under `~/Library/Application Support/<Name>` on macOS and `$XDG_DATA_HOME/<Name>` (else `~/.local/share/<Name>`) on Linux: storage, database, bootstrap caches, seeded from the phar on first run. That is framework behaviour (`venusian/framework` packaged mode), not the build's.
+The packaged app writes under `~/Library/Application Support/<Name>` on macOS and `$XDG_DATA_HOME/<Name>` (else `~/.local/share/<Name>`) on Linux: storage, database, bootstrap caches, seeded from the phar on first run. That is framework behavior (`venusian/framework` packaged mode), not the build's.
 
 ## Signing
 
@@ -172,7 +161,7 @@ How macOS builds sign is a fact about your machine, kept in `~/.venusian/build/c
 | Package | Role |
 |---|---|
 | `venusian/framework` | The runtime: event loop, IOPools, sketches, workflows, queue, database, console |
-| `venusian/surface` and `venusian-surface/*` | Windows, drawing engines, toolkits, embedded displays |
+| `venusian/topside` | Windows, drawing engines, toolkits, embedded displays |
 | `scrapyard-io/*` | Hardware: GPIO, I2C, SPI, UART, PWM, chip adapters |
 | `jovian/*` | Toolkit and engine drivers (AppKit, GTK, Qt, SDL3, OpenGL, Metal, Vulkan) |
 | `php-io-extensions/*` | The C extensions those drivers bind |

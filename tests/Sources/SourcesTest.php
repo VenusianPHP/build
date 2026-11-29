@@ -27,8 +27,8 @@ beforeEach(function () {
         // No branch on the line: the newest 0.11 tag, never a newer line's.
         'https://repo.packagist.org/p2/php-io-extensions/multicurl.json' => ['packages' => ['php-io-extensions/multicurl' => [
             ['version' => 'v0.12.0', 'dist' => ['url' => 'https://x/multicurl-twelve', 'type' => 'zip', 'reference' => 'twelve'], 'php-ext' => ['build-path' => 'ext']],
-            ['version' => '0.11.1', 'dist' => ['url' => 'https://x/multicurl-101', 'type' => 'zip', 'reference' => 'old'], 'php-ext' => ['build-path' => 'ext']],
-            ['version' => '0.11.2', 'dist' => ['url' => 'https://x/multicurl-102', 'type' => 'zip', 'reference' => 'b4fca50'], 'php-ext' => ['build-path' => 'ext']],
+            ['version' => '0.11.1', 'dist' => ['url' => 'https://x/multicurl-111', 'type' => 'zip', 'reference' => 'old'], 'php-ext' => ['build-path' => 'ext']],
+            ['version' => '0.11.2', 'dist' => ['url' => 'https://x/multicurl-112', 'type' => 'zip', 'reference' => 'b4fca50'], 'php-ext' => ['build-path' => 'ext']],
             ['version' => '0.11.10-alpha', 'dist' => ['url' => 'https://x/multicurl-alpha', 'type' => 'zip', 'reference' => 'alpha'], 'php-ext' => ['build-path' => 'ext']],
         ]]],
         'https://repo.packagist.org/p2/php-io-extensions/old.json' => ['packages' => ['php-io-extensions/old' => [

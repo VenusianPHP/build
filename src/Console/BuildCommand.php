@@ -38,7 +38,6 @@ use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\intro;
 use function Laravel\Prompts\outro;
-use function Laravel\Prompts\select;
 
 #[AsCommand(
     name: 'build',
@@ -59,8 +58,7 @@ class BuildCommand extends Command
     {
         $this
             ->addArgument('name', InputArgument::OPTIONAL, 'App name; the manifest name otherwise')
-            ->addOption('dir', 'd', InputOption::VALUE_REQUIRED, 'App directory', getcwd() ?: '.')
-            ->addOption('release', 'r', InputOption::VALUE_REQUIRED, 'The build.json release to build; asked when build.json has releases and none is named');
+            ->addOption('dir', 'd', InputOption::VALUE_REQUIRED, 'App directory', getcwd() ?: '.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -79,12 +77,7 @@ class BuildCommand extends Command
         }
 
         try {
-            $release = $input->getOption('release');
-            $releases = array_keys((array) (new BuildJson($dir))->read()['releases']);
-            if (! is_string($release) && $releases !== [] && $input->isInteractive()) {
-                $release = (string) select(label: 'Release to build', options: $releases);
-            }
-            $read = (new ManifestReader($dir))->read(is_string($release) ? $release : null);
+            $read = (new ManifestReader($dir))->read();
             $manifest = $read;
             $name = $input->getArgument('name');
 
@@ -92,7 +85,7 @@ class BuildCommand extends Command
                 $manifest = $manifest->with(['name' => $name]);
             }
 
-            intro(is_null($manifest->release) ? "Building {$manifest->name}" : "Building {$manifest->name} ({$manifest->release})");
+            intro("Building {$manifest->name}");
             $build = $this->build ?? self::services();
             $interview = $this->interview ?? new Interview;
             $asked = $interview->ask($manifest, $input->isInteractive());
