@@ -78,6 +78,12 @@ it('downloads php-src once into the cache, at the newest release of the minor th
         ->and($this->downloads)->toBe(["https://www.php.net/distributions/php-{$version}.tar.xz"]);
 });
 
+it('takes php-src from a named minor in place of the running PHP\'s', function () {
+    $sources = new Sources($this->root, fn (string $url): string => $url === 'https://www.php.net/releases/?json&version=8.3' ? json_encode(['version' => '8.3.30']) : throw new RuntimeException("unexpected {$url}"), fn (string $url, string $path) => file_put_contents($path, 'A'), '8.3');
+
+    expect($sources->phpSrc())->toBe(['path' => $this->root.'/php-src/php-8.3.30.tar.xz', 'version' => '8.3.30']);
+});
+
 it('downloads the SAPI tag archive from GitHub', function () {
     expect($this->sources->sapi())->toBe(['path' => $this->root.'/sapi/sapi-v0.11.1.tar.gz', 'version' => 'v0.11.1'])
         ->and($this->downloads)->toBe(['https://github.com/VenusianPHP/sapi/archive/refs/tags/v0.11.1.tar.gz']);

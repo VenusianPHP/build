@@ -160,7 +160,7 @@ it('writes no Recommends line and an empty depends file when no extension declar
 
 it('recompiles when an extension\'s branch moves, and reuses while the commit stays', function () {
     $this->reference = 'one';
-    $sources = new Sources($this->root.'/cache', fn (string $url): string => str_replace('ref-gtk', $this->reference, FakeSources::packagist($url)), fn (string $url, string $path) => file_put_contents($path, 'A'));
+    $sources = new Sources($this->root.'/cache', fn (string $url): string => str_replace('ref-gtk', $this->reference, FakeSources::packagist($url)), fn (string $url, string $path) => file_put_contents($path, 'A'), '8.4');
     $target = new DebTarget('x86_64', $sources, $this->docker, ['linux-x86_64' => 'gamingpc'], $this->root.'/env');
 
     $target->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report);
@@ -173,7 +173,7 @@ it('recompiles when an extension\'s branch moves, and reuses while the commit st
 });
 
 it('refuses an extension name it cannot compile', function () {
-    $sources = new Sources($this->root.'/cache', fn (string $url): string => str_contains($url, '/nope') ? throw new NotFound('404') : FakeSources::packagist($url), fn (string $url, string $path) => file_put_contents($path, 'A'));
+    $sources = new Sources($this->root.'/cache', fn (string $url): string => str_contains($url, '/nope') ? throw new NotFound('404') : FakeSources::packagist($url), fn (string $url, string $path) => file_put_contents($path, 'A'), '8.4');
     $target = new DebTarget('x86_64', $sources, $this->docker, ['linux-x86_64' => 'gamingpc'], $this->root.'/env');
 
     $target->build($this->root.'/app.phar', $this->manifest->with(['extensions' => ['nope']]), $this->root.'/build', $this->report);

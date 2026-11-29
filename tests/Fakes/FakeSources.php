@@ -51,6 +51,7 @@ final class FakeSources
 
     public static function make(string $cache): Sources
     {
-        return new Sources($cache, self::packagist(...), fn (string $url, string $path) => file_put_contents($path, "A:{$url}"));
+        // This php.net lists 8.4 only, so the build's minor is named, not taken from the PHP running the tests.
+        return new Sources($cache, self::packagist(...), fn (string $url, string $path) => file_put_contents($path, "A:{$url}"), '8.4');
     }
 }

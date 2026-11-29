@@ -26,11 +26,13 @@ final class Sources
     /**
      * @param  Closure(string): string  $get  fetches a URL's body
      * @param  Closure(string, string): void  $download  fetches a URL to a path
+     * @param  string  $minor  the PHP minor whose newest release phpSrc() compiles: the running PHP's; tests name the one their php.net serves
      */
     public function __construct(
         private readonly string $cache,
         private readonly Closure $get,
         private readonly Closure $download,
+        private readonly string $minor = PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
     ) {}
 
     /**
@@ -41,7 +43,7 @@ final class Sources
      */
     public function phpSrc(?string $version = null): array
     {
-        $version ??= $this->newestPhp(PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION);
+        $version ??= $this->newestPhp($this->minor);
 
         return ['path' => $this->fetch("https://www.php.net/distributions/php-{$version}.tar.xz", "php-src/php-{$version}.tar.xz"), 'version' => $version];
     }

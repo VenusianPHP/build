@@ -177,7 +177,7 @@ composer install
 vendor/bin/pest
 ```
 
-Tests use temporary directories, a fake Mac (SDK path, library set, recipe, `otool`, `codesign`, `hdiutil`, `notarytool`), a fake Packagist and a fake docker CLI; nothing reaches the network, compiles, runs docker or signs anything. Every target is tested on any machine: the host is passed in.
+Tests use temporary directories, a fake Mac (SDK path, library set, recipe, `otool`, `codesign`, `hdiutil`, `notarytool`), a fake Packagist and a fake docker CLI; nothing reaches the network, compiles, runs docker or signs anything. Every target is tested on any machine: the host is passed in. CI runs the suite on PHP 8.4 and 8.5 (`.github/workflows/tests.yml`).
 
 ## License
 

@@ -43,3 +43,5 @@
 * **Fix**: the stage's `composer install` ignores `ext-*` platform requirements (`--ignore-platform-req=ext-*`), as its comment always said: an app requiring an extension the PHP running the build lacks (ext-epoll for a Linux target, built on a Mac) failed to install. The PHP version is still checked; the build compiles every required extension into the target's runtime. [Build pipeline](core/build-pipeline.md) step 5.
 
 * **Base set**: rasterize leaves the base set, which is now what every app needs and nothing more: the framework's extensions, the OS's loop backend and multicurl. Nothing in framework 0.11 or topside calls rasterize; an app that does gets it from its lock, `build.json` `extensions` or the scan. [Build pipeline](core/build-pipeline.md) targets and step 7.
+
+* **Tests in CI**: `.github/workflows/tests.yml` runs the suite on PHP 8.4 and 8.5, as the installer's does. `Sources` takes the PHP minor whose newest release it compiles (the running PHP's by default), so the fakes name the 8.4 their php.net serves and the suite passes under PHP 8.5 too.
