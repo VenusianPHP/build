@@ -16,10 +16,10 @@ use Throwable;
  */
 final class Sources
 {
-    public const SAPI = 'v0.10.2';
+    public const SAPI = 'v0.11.1';
 
     /** The line every extension is taken from: its LINE.x-dev branch, else its newest LINE tag. */
-    public const LINE = '0.10';
+    public const LINE = '0.11';
 
     private const VENDOR = 'php-io-extensions';
 

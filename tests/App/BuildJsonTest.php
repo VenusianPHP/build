@@ -110,6 +110,12 @@ it('refuses a bad build number, permission or category by name', function (strin
     ['{"permissions": ["camera"]}', 'build.json permissions must be an object of permission: the sentence macOS shows when it asks.'],
     ['{"permissions": {"location": "x"}}', 'build.json permissions: location is not one of camera, microphone, bluetooth.'],
     ['{"permissions": {"camera": ""}}', 'build.json permissions: camera needs the sentence macOS shows when it asks.'],
+    ['{"releases": ["macos"]}', 'build.json releases must be an object of name: {"targets": [...], "composer": ..., "env_file": ...}.'],
+    ['{"releases": {"MacOS": {"targets": ["macos-arm64"]}}}', 'build.json releases: "MacOS" must be lower case letters, digits and -, such as macos-appkit.'],
+    ['{"releases": {"macos": {"targets": ["macos-x86_64"]}}}', 'build.json releases: macos targets must be a list from macos-arm64, linux-arm64, linux-x86_64.'],
+    ['{"releases": {"macos": {"targets": []}}}', 'build.json releases: macos targets must be a list from macos-arm64, linux-arm64, linux-x86_64.'],
+    ['{"releases": {"macos": {"targets": ["macos-arm64"], "lock": "x"}}}', 'build.json releases: macos has no key "lock"; the keys are targets, composer, env_file.'],
+    ['{"releases": {"macos": {"targets": ["macos-arm64"], "composer": ""}}}', 'build.json releases: macos composer must be a file in the app.'],
     ['{"category": "Games"}', 'build.json category Games is not a freedesktop main category: AudioVideo, Development, Education, Game, Graphics, Network, Office, Science, Settings, System, Utility.'],
 ]);
 
@@ -118,5 +124,6 @@ it('has a schema that describes exactly the keys it reads', function () {
 
     expect(array_keys($schema['properties']))->toEqualCanonicalizing(['$schema', ...array_keys(BuildJson::DEFAULTS)])
         ->and($schema['properties']['category']['enum'])->toBe(BuildJson::CATEGORIES)
-        ->and(array_keys($schema['properties']['permissions']['properties']))->toBe(BuildJson::PERMISSIONS);
+        ->and(array_keys($schema['properties']['permissions']['properties']))->toBe(BuildJson::PERMISSIONS)
+        ->and(array_keys($schema['properties']['releases']['additionalProperties']['properties']))->toBe(BuildJson::RELEASE_KEYS);
 });

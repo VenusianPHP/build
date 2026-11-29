@@ -3,11 +3,11 @@
     "description": "Compiles a Venusian app into a native executable. Installed by venusian install:sdk.",
     "type": "venusian-tool",
     "keywords": ["venusian", "build", "installer", "macos", "deb"],
-    "version": "0.10.9",
+    "version": "0.11.1",
     "license": "MIT",
     "authors": [{"name": "Angel Gonzalez"}],
     "require": {
-        "php": "^8.4|^8.5|^8.6",
+        "php": "~8.4.27||^8.5.12",
         "ext-phar": "*",
         "ext-zip": "*",
         "laravel/prompts": "^0.3.19",

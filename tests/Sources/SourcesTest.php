@@ -6,7 +6,7 @@ use Venusian\Build\Sources\Sources;
 
 /*
  * Sources fetches php-src from php.net, the SAPI tag from GitHub and each
- * extension's 0.10 line archive from Packagist into a cache, once.
+ * extension's 0.11 line archive from Packagist into a cache, once.
  */
 beforeEach(function () {
     $this->root = sys_get_temp_dir().'/venusian-sources-'.bin2hex(random_bytes(4));
@@ -18,18 +18,18 @@ beforeEach(function () {
         'https://repo.packagist.org/p2/php-io-extensions/gtk~dev.json' => ['minified' => 'composer/2.0', 'packages' => ['php-io-extensions/gtk' => [
             ['version' => 'dev-main', 'dist' => ['url' => 'https://x/gtk-main', 'type' => 'zip', 'reference' => 'main1'], 'php-ext' => $gtk,
                 'extra' => ['venusian' => ['system' => ['apt' => ['build' => ['libgtk-4-dev'], 'recommends' => ['libgtk-4-media-gstreamer']], 'brew' => ['build' => ['gtk4']]]]]],
-            ['version' => '0.10.x-dev', 'dist' => ['url' => 'https://api.github.com/repos/php-io-extensions/gtk/zipball/abc123', 'type' => 'zip', 'reference' => 'abc123']],
+            ['version' => '0.11.x-dev', 'dist' => ['url' => 'https://api.github.com/repos/php-io-extensions/gtk/zipball/abc123', 'type' => 'zip', 'reference' => 'abc123']],
             ['version' => '0.8.x-dev', 'dist' => ['url' => 'https://x/gtk-eight', 'type' => 'zip', 'reference' => 'eight'], 'extra' => '__unset'],
         ]]],
         'https://repo.packagist.org/p2/php-io-extensions/gtk.json' => ['packages' => ['php-io-extensions/gtk' => [
-            ['version' => 'v0.10.0', 'dist' => ['url' => 'https://x/gtk-tag', 'type' => 'zip', 'reference' => 'tag'], 'php-ext' => $gtk],
+            ['version' => 'v0.11.0', 'dist' => ['url' => 'https://x/gtk-tag', 'type' => 'zip', 'reference' => 'tag'], 'php-ext' => $gtk],
         ]]],
-        // No branch on the line: the newest 0.10 tag, never a newer line's.
-        'https://repo.packagist.org/p2/php-io-extensions/pcurl.json' => ['packages' => ['php-io-extensions/pcurl' => [
-            ['version' => 'v0.11.0', 'dist' => ['url' => 'https://x/pcurl-eleven', 'type' => 'zip', 'reference' => 'eleven'], 'php-ext' => ['build-path' => 'ext']],
-            ['version' => '0.10.1', 'dist' => ['url' => 'https://x/pcurl-101', 'type' => 'zip', 'reference' => 'old'], 'php-ext' => ['build-path' => 'ext']],
-            ['version' => '0.10.2', 'dist' => ['url' => 'https://x/pcurl-102', 'type' => 'zip', 'reference' => 'b4fca50'], 'php-ext' => ['build-path' => 'ext']],
-            ['version' => '0.10.10-alpha', 'dist' => ['url' => 'https://x/pcurl-alpha', 'type' => 'zip', 'reference' => 'alpha'], 'php-ext' => ['build-path' => 'ext']],
+        // No branch on the line: the newest 0.11 tag, never a newer line's.
+        'https://repo.packagist.org/p2/php-io-extensions/multicurl.json' => ['packages' => ['php-io-extensions/multicurl' => [
+            ['version' => 'v0.12.0', 'dist' => ['url' => 'https://x/multicurl-twelve', 'type' => 'zip', 'reference' => 'twelve'], 'php-ext' => ['build-path' => 'ext']],
+            ['version' => '0.11.1', 'dist' => ['url' => 'https://x/multicurl-101', 'type' => 'zip', 'reference' => 'old'], 'php-ext' => ['build-path' => 'ext']],
+            ['version' => '0.11.2', 'dist' => ['url' => 'https://x/multicurl-102', 'type' => 'zip', 'reference' => 'b4fca50'], 'php-ext' => ['build-path' => 'ext']],
+            ['version' => '0.11.10-alpha', 'dist' => ['url' => 'https://x/multicurl-alpha', 'type' => 'zip', 'reference' => 'alpha'], 'php-ext' => ['build-path' => 'ext']],
         ]]],
         'https://repo.packagist.org/p2/php-io-extensions/old.json' => ['packages' => ['php-io-extensions/old' => [
             ['version' => '0.7.0', 'dist' => ['url' => 'https://x/old', 'type' => 'zip', 'reference' => 'o'], 'php-ext' => ['build-path' => 'ext']],
@@ -49,7 +49,7 @@ beforeEach(function () {
         'https://packagist.org/search.json?type=php-ext&q=redis' => ['results' => [['name' => 'phpredis/phpredis'], ['name' => 'pie-extensions/redis']]],
         'https://www.php.net/releases/?json&version='.PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION => ['version' => PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.99'],
         'https://repo.packagist.org/p2/php-io-extensions/bare~dev.json' => ['packages' => ['php-io-extensions/bare' => [
-            ['version' => '0.10.x-dev', 'dist' => ['url' => 'https://x/bare', 'type' => 'zip', 'reference' => 'b']],
+            ['version' => '0.11.x-dev', 'dist' => ['url' => 'https://x/bare', 'type' => 'zip', 'reference' => 'b']],
         ]]],
     ];
     $get = function (string $url): string {
@@ -79,16 +79,16 @@ it('downloads php-src once into the cache, at the newest release of the minor th
 });
 
 it('downloads the SAPI tag archive from GitHub', function () {
-    expect($this->sources->sapi())->toBe(['path' => $this->root.'/sapi/sapi-v0.10.2.tar.gz', 'version' => 'v0.10.2'])
-        ->and($this->downloads)->toBe(['https://github.com/VenusianPHP/sapi/archive/refs/tags/v0.10.2.tar.gz']);
+    expect($this->sources->sapi())->toBe(['path' => $this->root.'/sapi/sapi-v0.11.1.tar.gz', 'version' => 'v0.11.1'])
+        ->and($this->downloads)->toBe(['https://github.com/VenusianPHP/sapi/archive/refs/tags/v0.11.1.tar.gz']);
 });
 
-it('takes the 0.10.x-dev branch ahead of any tag, with its commit, build path, flag and system packages', function () {
+it('takes the 0.11.x-dev branch ahead of any tag, with its commit, build path, flag and system packages', function () {
     $gtk = $this->sources->extension('gtk');
 
     expect($gtk)->toBe([
         'name' => 'gtk', 'package' => 'php-io-extensions/gtk',
-        'path' => $this->root.'/ext/gtk-0.10.x-dev-abc123.zip', 'version' => '0.10.x-dev', 'reference' => 'abc123', 'build_path' => '.', 'configure' => '--enable-gtk',
+        'path' => $this->root.'/ext/gtk-0.11.x-dev-abc123.zip', 'version' => '0.11.x-dev', 'reference' => 'abc123', 'build_path' => '.', 'configure' => '--enable-gtk',
         'os_families' => ['linux', 'darwin'], 'os_families_exclude' => [], 'support_zts' => true, 'support_nts' => true,
         'apt_build' => ['libgtk-4-dev'], 'apt_depends' => [], 'apt_recommends' => ['libgtk-4-media-gstreamer'],
     ])
@@ -99,21 +99,21 @@ it('takes the 0.10.x-dev branch ahead of any tag, with its commit, build path, f
     expect($this->downloads)->toHaveCount(1)->and($this->gets)->toHaveCount(2);
 });
 
-it('takes the highest 0.10 tag when no 0.10.x-dev branch exists, whatever order Packagist lists them in, never a newer line\'s', function () {
-    $pcurl = $this->sources->extension('pcurl');
+it('takes the highest 0.11 tag when no 0.11.x-dev branch exists, whatever order Packagist lists them in, never a newer line\'s', function () {
+    $multicurl = $this->sources->extension('multicurl');
 
-    expect($pcurl['version'])->toBe('0.10.2')
-        ->and($pcurl['reference'])->toBe('b4fca50')
-        ->and($pcurl['build_path'])->toBe('ext')
-        ->and($pcurl['configure'])->toBe('--enable-pcurl')
-        ->and($pcurl['apt_build'])->toBe([])
-        ->and($pcurl['path'])->toBe($this->root.'/ext/pcurl-0.10.2-b4fca50.zip')
-        ->and($this->gets)->toBe(['https://repo.packagist.org/p2/php-io-extensions/pcurl~dev.json', 'https://repo.packagist.org/p2/php-io-extensions/pcurl.json']);
+    expect($multicurl['version'])->toBe('0.11.2')
+        ->and($multicurl['reference'])->toBe('b4fca50')
+        ->and($multicurl['build_path'])->toBe('ext')
+        ->and($multicurl['configure'])->toBe('--enable-multicurl')
+        ->and($multicurl['apt_build'])->toBe([])
+        ->and($multicurl['path'])->toBe($this->root.'/ext/multicurl-0.11.2-b4fca50.zip')
+        ->and($this->gets)->toBe(['https://repo.packagist.org/p2/php-io-extensions/multicurl~dev.json', 'https://repo.packagist.org/p2/php-io-extensions/multicurl.json']);
 });
 
-it('refuses an extension with neither a 0.10.x-dev branch nor a 0.10 tag', function () {
+it('refuses an extension with neither a 0.11.x-dev branch nor a 0.11 tag', function () {
     $this->sources->extension('old');
-})->throws(RuntimeException::class, 'php-io-extensions/old has no 0.10.x-dev branch and no 0.10 tag on Packagist');
+})->throws(RuntimeException::class, 'php-io-extensions/old has no 0.11.x-dev branch and no 0.11 tag on Packagist');
 
 it('names an extension Packagist does not have', function () {
     $sources = new Sources($this->root, fn (string $url): string => throw new NotFound('HTTP/1.1 404 Not Found'), fn () => null);
@@ -149,7 +149,7 @@ it('stops with the reason when Packagist cannot be reached for the branch index,
     $sources->extension('gtk');
 })->throws(RuntimeException::class, 'Cannot reach Packagist for php-io-extensions/gtk: Cannot reach https://repo.packagist.org/p2/php-io-extensions/gtk~dev.json: php_network_getaddresses: getaddrinfo failed');
 
-it('stops with the reason when the tag index cannot be read after the branch index had no 0.10.x-dev', function () {
+it('stops with the reason when the tag index cannot be read after the branch index had no 0.11.x-dev', function () {
     $sources = new Sources($this->root, fn (string $url): string => str_contains($url, '~dev') ? json_encode($this->indexes['https://repo.packagist.org/p2/php-io-extensions/old~dev.json']) : throw new RuntimeException('HTTP/1.1 503 Service Unavailable'), fn () => null);
 
     $sources->extension('old');
@@ -157,7 +157,7 @@ it('stops with the reason when the tag index cannot be read after the branch ind
 
 it('refuses an extension release without php-ext metadata', function () {
     $this->sources->extension('bare');
-})->throws(RuntimeException::class, 'php-io-extensions/bare 0.10.x-dev declares no php-ext build metadata');
+})->throws(RuntimeException::class, 'php-io-extensions/bare 0.11.x-dev declares no php-ext build metadata');
 
 it('saves a download only when every byte the server announced arrived', function () {
     mkdir($this->root, 0777, true);

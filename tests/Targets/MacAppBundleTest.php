@@ -190,3 +190,16 @@ it('refuses an identity the keychain holds no valid certificate for', function (
 
     (new CodeSigner($this->mac->run()))->resolve('Developer ID Application: Me (TEAM)');
 })->throws(RuntimeException::class, 'No valid signing identity named "Developer ID Application: Me (TEAM)" in the keychain');
+
+it('ships the assets beside the phar in Resources, and none when there are none', function () {
+    mkdir($this->root.'/assets/icons', 0777, true);
+    file_put_contents($this->root.'/assets/icons/star.png', 'PNG');
+
+    $app = ($this->write)();
+
+    expect(file_get_contents($app.'/Contents/Resources/assets/icons/star.png'))->toBe('PNG');
+
+    (new Filesystem)->remove($this->root.'/assets');
+
+    expect(is_dir(($this->write)().'/Contents/Resources/assets'))->toBeFalse();
+});

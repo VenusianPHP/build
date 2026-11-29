@@ -15,6 +15,9 @@ final readonly class Manifest
      * @param  array<string, string>  $permissions  build.json permissions: permission => the sentence macOS shows when it asks
      * @param  array{driver: string, database: string}|null  $database  config/database.php's default connection: its driver and database
      * @param  array<string, list<string>>  $uses  extension => packages whose code calls it; filled by the build's scan
+     * @param  string|null  $entry  the main application's entry script, relative to the app; the packaged app runs it, and null runs the sketch
+     * @param  string|null  $release  the build.json release being built; null when build.json has none
+     * @param  string  $composer  the composer file the stage installs from, relative to the app: the release's, else composer.json
      */
     public function __construct(
         public string $name,
@@ -39,6 +42,9 @@ final readonly class Manifest
         public array $permissions = [],
         public ?array $database = null,
         public array $uses = [],
+        public ?string $entry = null,
+        public ?string $release = null,
+        public string $composer = 'composer.json',
     ) {}
 
     public static function fromJson(string $json): self
@@ -68,6 +74,9 @@ final readonly class Manifest
             permissions: (array) ($data['permissions'] ?? []),
             database: isset($data['database']) ? (array) $data['database'] : null,
             uses: (array) ($data['uses'] ?? []),
+            entry: $data['entry'] ?? null,
+            release: $data['release'] ?? null,
+            composer: (string) ($data['composer'] ?? 'composer.json'),
         );
     }
 

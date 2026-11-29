@@ -35,7 +35,7 @@ beforeEach(function () {
     $files->mirror(__DIR__.'/../Fixtures/app', $this->root.'/app');
     // The fixture lock names packages composer would fetch; this copy resolves venusian/framework to a stub path package, so the stage installs offline.
     mkdir($this->root.'/framework-stub');
-    file_put_contents($this->root.'/framework-stub/composer.json', json_encode(['name' => 'venusian/framework', 'version' => '0.10.6']));
+    file_put_contents($this->root.'/framework-stub/composer.json', json_encode(['name' => 'venusian/framework', 'version' => '0.11.2']));
     $manifest = ['name' => 'venusian-tests/build-fixture', 'type' => 'project', 'require' => ['php' => '^8.4', 'venusian/framework' => '*'], 'autoload' => ['psr-4' => ['App\\' => 'app/']]];
     $manifest['repositories'] = ['stub' => ['type' => 'path', 'url' => $this->root.'/framework-stub']];
     file_put_contents($this->root.'/app/composer.json', json_encode($manifest));
@@ -123,7 +123,7 @@ it('builds a .deb on a Linux host and asks no signing question', function () {
     expect($tester->execute(['--dir' => $this->root.'/app']))->toBe(0, $tester->getDisplay())
         ->and(file_get_contents($this->root.'/app/build/star-gazer_2.0.0_amd64.deb'))->toBe('DEBFILE')
         ->and($tester->getDisplay())->toContain('star-gazer_2.0.0_amd64.deb')
-        ->and($tester->getDisplay())->toContain('Leaving out appkit: php-io-extensions/appkit v0.10.0 builds on darwin only')
+        ->and($tester->getDisplay())->toContain('Leaving out appkit: php-io-extensions/appkit v0.11.0 builds on darwin only')
         ->and($tester->getDisplay())->not->toContain('Signing');
 });
 
@@ -134,6 +134,36 @@ it('builds the available targets when build.json lists both OSes, and says why t
     expect($tester->execute(['--dir' => $this->root.'/app'], ['interactive' => false]))->toBe(0, $tester->getDisplay())
         ->and($tester->getDisplay())->toContain('Skipping macos-arm64: macos-arm64 builds run on an Apple Silicon Mac')
         ->and(is_file($this->root.'/app/build/star-gazer_2.0.0_amd64.deb'))->toBeTrue();
+});
+
+it('builds the release --release names, and asks which with a terminal', function () {
+    mkdir($this->root.'/app/env');
+    file_put_contents($this->root.'/app/env/macos-appkit.env', "TOOLKIT_DRIVER=appkit\n");
+    file_put_contents($this->root.'/app/env/linux-gtk.env', "TOOLKIT_DRIVER=gtk\n");
+    file_put_contents($this->root.'/app/build.json', json_encode(['extensions' => ['appkit'], 'version' => '2.0.0', 'author' => 'A <a@b.c>', 'summary' => 'Sky', 'releases' => [
+        'linux-gtk' => ['targets' => ['linux-x86_64'], 'env_file' => 'env/linux-gtk.env'],
+        'macos-appkit' => ['targets' => ['macos-arm64'], 'env_file' => 'env/macos-appkit.env'],
+    ]]));
+    $tester = new CommandTester(($this->command)());
+
+    expect($tester->execute(['--dir' => $this->root.'/app', '--release' => 'macos-appkit'], ['interactive' => false]))->toBe(0, $tester->getDisplay())
+        ->and($tester->getDisplay())->toContain('Building Star Gazer (macos-appkit)')
+        ->and($tester->getDisplay())->not->toContain('Skipping');
+    $phar = new Phar($this->root.'/app/build/Star Gazer.app/Contents/Resources/star-gazer.phar');
+    expect(file_get_contents($phar['.env']->getPathname()))->toContain("TOOLKIT_DRIVER=appkit\n")
+        ->and(isset($phar['env/macos-appkit.env']))->toBeFalse();
+
+    // The release, then name and version (author and summary are in build.json) and signing, each on its default.
+    Prompt::fake([Key::DOWN, Key::ENTER, Key::ENTER, Key::ENTER, Key::ENTER]);
+    $tester = new CommandTester(($this->command)());
+
+    expect($tester->execute(['--dir' => $this->root.'/app']))->toBe(0, $tester->getDisplay())
+        ->and($tester->getDisplay())->toContain('Building Star Gazer (macos-appkit)');
+
+    $tester = new CommandTester(($this->command)());
+
+    expect($tester->execute(['--dir' => $this->root.'/app'], ['interactive' => false]))->toBe(1)
+        ->and($tester->getDisplay())->toContain('build.json has releases (linux-gtk, macos-appkit); name the one to build with --release.');
 });
 
 it('refuses a target no wired target builds', function () {

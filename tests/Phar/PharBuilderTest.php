@@ -7,8 +7,8 @@ use Venusian\Build\App\Manifest;
 use Venusian\Build\Phar\PharBuilder;
 
 /*
- * The phar holds the app and its production vendor; its stub runs rocket
- * with the chosen sketch. Built and run in child processes, since this
+ * The phar holds the app and its production vendor; its stub runs the main
+ * application's entry script, or rocket with the chosen sketch. Built and run in child processes, since this
  * process has phar.readonly on.
  */
 beforeEach(function () {
@@ -37,7 +37,7 @@ it('builds a phar that runs rocket with the sketch and carries the metadata', fu
     (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar');
 
     $phar = new Phar($this->root.'/out.phar');
-    expect($phar->getMetadata())->toBe(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.2.3', 'sketch' => 'stargazer'])
+    expect($phar->getMetadata())->toBe(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.2.3', 'sketch' => 'stargazer', 'entry' => null])
         ->and(isset($phar['.env']))->toBeFalse()
         ->and(isset($phar['vendor/dev-only/leftover.php']))->toBeFalse()
         ->and(isset($phar['bootstrap/cache/packages.php']))->toBeFalse()
@@ -54,6 +54,25 @@ it('builds a phar that runs rocket with the sketch and carries the metadata', fu
     expect($report['argv'])->toBe(['rocket', 'stargazer', '--flag'])
         ->and($report['dir'])->toBe('phar://'.realpath($this->root).'/out.phar')
         ->and($report['autoload'])->toBeTrue();
+});
+
+it('builds a phar that runs the main application through its entry script, the way php <entry> would', function () {
+    // An entry script as the skeleton's: a shebang, then bootstrap/main.php by way of the autoloader.
+    file_put_contents($this->root.'/app/observatory', "#!/usr/bin/env php\n<?php\nrequire __DIR__.'/vendor/autoload.php';\necho json_encode(['argv' => \$argv, 'server' => \$_SERVER['argv'], 'dir' => __DIR__]);\n");
+    $manifest = Manifest::fromJson(json_encode([
+        'name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.2.3', 'sketch' => null, 'sketches' => ['stargazer'], 'entry' => 'observatory',
+        'icon' => null, 'extensions' => [], 'targets' => ['macos-arm64'], 'base_path' => $this->root.'/app',
+    ]));
+
+    (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar');
+    $run = new Process([PHP_BINARY, $this->root.'/out.phar', '--flag']);
+    $run->mustRun();
+    $report = json_decode($run->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect((new Phar($this->root.'/out.phar'))->getMetadata())->toBe(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.2.3', 'sketch' => null, 'entry' => 'observatory'])
+        ->and($report['argv'])->toBe(['observatory', '--flag'])
+        ->and($report['server'])->toBe(['observatory', '--flag'])
+        ->and($report['dir'])->toBe('phar://'.realpath($this->root).'/out.phar');
 });
 
 it('runs a script inside itself when named as the first argument, the way php <script> would', function () {
@@ -392,4 +411,58 @@ it('refuses an app whose default connection is not sqlite, the one database a pa
     expect(fn () => (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar'))
         ->toThrow(RuntimeException::class, "A packaged app's database is sqlite for now; config/database.php's default connection is mysql. Set DB_CONNECTION=sqlite in build.json env (or the app's .env).");
     expect(file_exists($this->root.'/out.phar'))->toBeFalse();
+});
+
+it('ships assets/ as real files beside the phar, never in it', function () {
+    mkdir($this->root.'/app/assets/icons', 0777, true);
+    file_put_contents($this->root.'/app/assets/icons/star.png', 'PNG');
+    mkdir($this->root.'/app/resources/assets', 0777, true);
+    file_put_contents($this->root.'/app/resources/assets/nested.txt', 'kept');
+    mkdir($this->root.'/out/assets', 0777, true);
+    file_put_contents($this->root.'/out/assets/stale.png', 'OLD');
+    $manifest = Manifest::fromJson(json_encode(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.0.0', 'sketch' => 's', 'sketches' => ['s'], 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root.'/app']));
+
+    (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out/app.phar');
+
+    $phar = new Phar($this->root.'/out/app.phar');
+    expect(isset($phar['assets/icons/star.png']))->toBeFalse()
+        ->and(isset($phar['resources/assets/nested.txt']))->toBeTrue()
+        ->and(PharBuilder::assetsBeside($this->root.'/out/app.phar'))->toBe($this->root.'/out/assets')
+        ->and(file_get_contents($this->root.'/out/assets/icons/star.png'))->toBe('PNG')
+        ->and(is_file($this->root.'/out/assets/stale.png'))->toBeFalse();
+});
+
+it('writes no assets/ beside the phar for an app without one', function () {
+    $manifest = Manifest::fromJson(json_encode(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.0.0', 'sketch' => 's', 'sketches' => ['s'], 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root.'/app']));
+
+    (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar');
+
+    expect(PharBuilder::assetsBeside($this->root.'/out.phar'))->toBeNull();
+});
+
+it('installs a release from its composer file, reports what the install requires, and ships no env file', function () {
+    mkdir($this->root.'/app/composer');
+    mkdir($this->root.'/app/env');
+    file_put_contents($this->root.'/app/composer/composer-macos.json', json_encode(['name' => 'venusian-tests/build-fixture', 'type' => 'project', 'require' => ['php' => '^8.4', 'ext-ctype' => '*'], 'autoload' => ['psr-4' => ['App\\' => 'app/']]]));
+    file_put_contents($this->root.'/app/env/macos.env', 'APP_KEY=secret');
+    $manifest = Manifest::fromJson(json_encode(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.0.0', 'sketch' => 's', 'sketches' => ['s'], 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root.'/app', 'composer' => 'composer/composer-macos.json', 'release' => 'macos']));
+
+    $found = (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar');
+
+    $phar = new Phar($this->root.'/out.phar');
+    expect($found['requires'])->toBe(['ctype'])
+        ->and($found['windowed'])->toBeFalse()
+        ->and(json_decode(file_get_contents($phar['composer.json']->getPathname()), true)['require'])->toBe(['php' => '^8.4', 'ext-ctype' => '*'])
+        ->and(isset($phar['env/macos.env']))->toBeFalse()
+        ->and(isset($phar['composer/composer-macos.json']))->toBeTrue();
+});
+
+it('installs a release whose extensions the PHP running the build lacks, and compiles them for the target instead', function () {
+    mkdir($this->root.'/app/composer');
+    file_put_contents($this->root.'/app/composer/composer-elsewhere.json', json_encode(['name' => 'venusian-tests/build-fixture', 'type' => 'project', 'require' => ['php' => '^8.4', 'ext-venusian-absent' => '*'], 'autoload' => ['psr-4' => ['App\\' => 'app/']]]));
+    $manifest = Manifest::fromJson(json_encode(['name' => 'Probe', 'id' => 'com.test.probe', 'version' => '1.0.0', 'sketch' => 's', 'sketches' => ['s'], 'icon' => null, 'extensions' => [], 'targets' => [], 'base_path' => $this->root.'/app', 'composer' => 'composer/composer-elsewhere.json', 'release' => 'elsewhere']));
+
+    $found = (new PharBuilder(PHP_BINARY, new Filesystem))->build($this->root.'/app', $manifest, $this->root.'/out.phar');
+
+    expect($found['requires'])->toBe(['venusian-absent']);
 });

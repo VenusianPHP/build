@@ -13,7 +13,7 @@ use Venusian\Build\Runtime\MacRuntime;
  * around the binary and the phar, signed under the hardened runtime, in a
  * .dmg; signed, notarized and stapled when this machine names a Developer ID
  * and a notarytool profile. Builds only on an Apple Silicon Mac. The app's
- * toolkit is AppKit; GTK and Qt run on a Mac from source for testing.
+ * toolkit is AppKit or Raven; GTK and Qt run on a Mac from source for testing.
  */
 final class MacTarget implements Target
 {
@@ -64,8 +64,8 @@ final class MacTarget implements Target
     public function build(string $phar, Manifest $manifest, string $output_dir, Closure $report): string
     {
         $toolkits = array_values(array_intersect(['gtk', 'qt'], $manifest->extensions));
-        if ($toolkits !== [] && ! in_array('appkit', $manifest->extensions, true)) {
-            throw new RuntimeException("macos-arm64 ships AppKit apps: {$manifest->name} requires ".implode(' and ', $toolkits).' but not appkit; require jovian/venusian-appkit (GTK and Qt run on a Mac from source for testing).');
+        if ($toolkits !== [] && array_intersect(['appkit', 'raven'], $manifest->extensions) === []) {
+            throw new RuntimeException("macos-arm64 ships AppKit and Raven apps: {$manifest->name} requires ".implode(' and ', $toolkits).' but neither appkit nor raven; require jovian/venusian-appkit or jovian/venusian-raven (GTK and Qt run on a Mac from source for testing).');
         }
 
         $signing = $this->config->macos();

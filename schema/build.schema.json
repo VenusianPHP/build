@@ -11,7 +11,8 @@
     "name": { "type": ["string", "null"], "description": "Display name; null uses app.name." },
     "version": { "type": "string", "pattern": "^\\d[0-9A-Za-z.~+-]*$", "default": "0.1.0" },
     "build": { "type": "integer", "minimum": 1, "default": 1, "description": "A whole number, one more each release: the .app's CFBundleVersion." },
-    "sketch": { "type": ["string", "null"], "description": "The sketch the packaged app runs; the only one, or asked when several." },
+    "entry": { "type": ["string", "null"], "description": "The main application's entry script, relative to the app root; null takes the one root script that requires bootstrap/main.php." },
+    "sketch": { "type": ["string", "null"], "description": "The sketch the packaged app runs when it has no main application; the only one, or asked when several. Set, it is run in place of the main application." },
     "icon": { "type": ["string", "null"], "description": "Square PNG relative to the app root, 16 to 512 px." },
     "summary": { "type": "string", "default": "", "description": "One line." },
     "description": { "type": "string", "default": "", "description": "A paragraph; blank lines separate paragraphs." },
@@ -24,6 +25,7 @@
     "zts": { "type": "boolean", "description": "Thread-safe runtime (Linux and macOS). Left out, the runtime follows the PHP running the build: zenusian (ZTS) builds ZTS." },
     "targets": { "type": "array", "items": { "enum": ["macos-arm64", "linux-arm64", "linux-x86_64"] }, "default": [], "description": "Empty means the machine running the build." },
     "env": { "type": "object", "additionalProperties": { "type": "string" }, "default": {}, "description": "Over the app's .env in the packaged app." },
-    "env_except": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Keys of the app's .env left out of the packaged app." }
+    "env_except": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Keys of the app's .env left out of the packaged app." },
+    "releases": { "type": "object", "default": {}, "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" }, "description": "Builds of the app for one platform and toolkit each, by name; venusian build --release <name> builds one, and asks which when none is named.", "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["targets"], "properties": { "targets": { "type": "array", "minItems": 1, "items": { "enum": ["macos-arm64", "linux-arm64", "linux-x86_64"] }, "description": "The targets this release builds, in place of targets." }, "composer": { "type": "string", "description": "The composer file the release installs from, relative to the app root, with the lock composer keeps beside it (foo.json, foo.lock); composer.json when left out." }, "env_file": { "type": "string", "description": "The env file the packaged app's .env is written from, relative to the app root, in place of .env." } } } }
   }
 }

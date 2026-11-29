@@ -1,20 +1,21 @@
 <?php
 
 /*
- * Run by ManifestReader in a child PHP: php read.php <app dir> [<{"env": {...}, "except": [...]} from build.json>]
+ * Run by ManifestReader in a child PHP: php read.php <app dir> [<{"env": {...}, "except": [...]} from build.json>] [<env file, .env when left out>]
  *
  * Loads the app's autoloader when it has one (config files call framework
  * classes), exports .env into the environment so env() answers as the app
- * expects, evaluates config/app.php, lists the sketches under
+ * expects (a release's env file in place of .env when named), evaluates config/app.php, lists the sketches under
  * app/Runner/Sketches by the name the framework's SketchRegistry would give
  * them, and prints JSON with the parsed .env beside them.
  */
 
 $app = rtrim((string) ($argv[1] ?? ''), '/');
 
+$env_file = $app.'/'.(string) ($argv[3] ?? '.env');
 $env = [];
-if (is_file($app.'/.env')) {
-    foreach (file($app.'/.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+if (is_file($env_file)) {
+    foreach (file($env_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
         if (str_starts_with(ltrim($line), '#') || ! str_contains($line, '=')) {
             continue;
         }

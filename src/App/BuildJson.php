@@ -26,7 +26,8 @@ final class BuildJson
         'name' => null,          // null uses app.name
         'version' => '0.1.0',
         'build' => 1,            // whole number, one more each release: CFBundleVersion
-        'sketch' => null,        // the only sketch, or asked when several
+        'entry' => null,         // the main application's entry script; null finds the one that requires bootstrap/main.php
+        'sketch' => null,        // the only sketch, or asked when several; an app with a main application runs that instead
         'icon' => null,          // square PNG relative to the app
         'summary' => '',         // one line
         'description' => '',     // a paragraph
@@ -40,7 +41,13 @@ final class BuildJson
         'targets' => [],         // [] = this machine
         'env' => [],
         'env_except' => [],
+        'releases' => [],        // name => {targets, composer, env_file}: one platform and toolkit's build of the app
     ];
+
+    /** What a release names: the targets it builds, and the composer file and env file it builds from, relative to the app. */
+    public const RELEASE_KEYS = ['targets', 'composer', 'env_file'];
+
+    private const RELEASE_NAME = '/^[a-z0-9][a-z0-9-]*$/';
 
     /** freedesktop main categories; the .deb's Categories and the .app's LSApplicationCategoryType come from these. */
     public const CATEGORIES = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics', 'Network', 'Office', 'Science', 'Settings', 'System', 'Utility'];
@@ -144,7 +151,7 @@ final class BuildJson
             }
         }
 
-        foreach (['name', 'sketch', 'icon', 'summary', 'description', 'author', 'homepage', 'license', 'category'] as $key) {
+        foreach (['name', 'entry', 'sketch', 'icon', 'summary', 'description', 'author', 'homepage', 'license', 'category'] as $key) {
             if ($values[$key] !== null && ! is_string($values[$key])) {
                 throw new RuntimeException(self::FILE.' '.$key.' must be a string.');
             }
@@ -159,6 +166,8 @@ final class BuildJson
         if (! is_array($values['env'])) {
             throw new RuntimeException(self::FILE.' env must be an object of KEY: value.');
         }
+
+        $this->validateReleases($values['releases']);
 
         if (! is_bool($values['zts']) && ! is_null($values['zts'])) {
             throw new RuntimeException(self::FILE.' zts must be true or false, or left out to follow the PHP running the build.');
@@ -182,6 +191,36 @@ final class BuildJson
             }
             if (! is_string($why) || trim($why) === '') {
                 throw new RuntimeException(self::FILE.' permissions: '.$permission.' needs the sentence macOS shows when it asks.');
+            }
+        }
+    }
+
+    private function validateReleases(mixed $releases): void
+    {
+        if (! is_array($releases) || ($releases !== [] && array_is_list($releases))) {
+            throw new RuntimeException(self::FILE.' releases must be an object of name: {"targets": [...], "composer": ..., "env_file": ...}.');
+        }
+
+        foreach ($releases as $name => $release) {
+            if (! preg_match(self::RELEASE_NAME, (string) $name)) {
+                throw new RuntimeException(self::FILE.' releases: "'.$name.'" must be lower case letters, digits and -, such as macos-appkit.');
+            }
+            if (! is_array($release) || ($release !== [] && array_is_list($release))) {
+                throw new RuntimeException(self::FILE.' releases: '.$name.' must be an object of '.implode(', ', self::RELEASE_KEYS).'.');
+            }
+            foreach (array_keys($release) as $key) {
+                if (! in_array($key, self::RELEASE_KEYS, true)) {
+                    throw new RuntimeException(self::FILE.' releases: '.$name.' has no key "'.$key.'"; the keys are '.implode(', ', self::RELEASE_KEYS).'.');
+                }
+            }
+            $targets = $release['targets'] ?? null;
+            if (! is_array($targets) || $targets === [] || ! array_is_list($targets) || array_diff($targets, self::TARGETS) !== []) {
+                throw new RuntimeException(self::FILE.' releases: '.$name.' targets must be a list from '.implode(', ', self::TARGETS).'.');
+            }
+            foreach (['composer', 'env_file'] as $key) {
+                if (isset($release[$key]) && (! is_string($release[$key]) || $release[$key] === '')) {
+                    throw new RuntimeException(self::FILE.' releases: '.$name.' '.$key.' must be a file in the app.');
+                }
             }
         }
     }

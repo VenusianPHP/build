@@ -29,3 +29,17 @@
 * **Leaner builds**: the phar ships what git would publish, for the app and each path-repository package, with an authoritative classmap; a sqlite app ships a fresh migrated `database/database.sqlite`; a scan over nikic/php-parser adds the extensions the app's own code calls and reports vendor-only ones; every target runs the built binary once on `.venusian-boot-check.php` before packaging. Stargazer: phar 26 MB from 46, `.dmg` 13 MB from 30, `.deb` 6.6 MB from 17.1. [Build pipeline](core/build-pipeline.md) steps 5, 5a, 6 and 9; [Measured facts](core/measured-facts.md) fact 25.
 
 * **Any php-ext package, and the invoking PHP**: `build.json` `extensions` names any php-ext package on Packagist in full (`phpredis/phpredis`, `pecl/parallel`), compiled under its declared extension name at its newest stable tag; an unknown plain name lists Packagist's php-ext hits. The runtime follows the PHP running the build again (thread safety, newest release of its minor; `zts` only overrides), as Angel asked on 2026-10-08; build.json's `zts: false` default had dropped that. [Build pipeline](core/build-pipeline.md) step 7.
+
+## 2026-11-28
+
+* **Version**: 0.11.1; PHP `~8.4.27||^8.5.12`, the framework's floor. [Package](orientation/package.md)
+
+* **Main applications**: an app whose `bootstrap/main.php` calls `withMainApplication()` is packaged by its entry script (`build.json` `entry`, else the one root script requiring `bootstrap/main.php`); the stub exits with `handleApplication()`'s status; the boot check and seed bootstrap the app kernel without `activate()`. Apps without one keep `rocket <sketch>`, and a main application's app no longer has its only sketch picked. [Build pipeline](core/build-pipeline.md) steps 3, 5 and 6.
+
+* **0.11 extensions**: the 0.11 line, SAPI v0.11.1; multicurl replaces pcurl and rasterize leaves the base set; macOS ships appkit and raven and leaves out gtk, qt and gstreamer with the reason. `extension-symbols.json` regenerated on the Mac's NTS and ZTS PHP 8.4. [Build pipeline](core/build-pipeline.md) targets and step 7.
+
+* **Assets**: the app's top-level `assets/` ships as real files beside the phar (`.app` `Contents/Resources/assets`, `.deb` `/usr/lib/<kebab>/assets`), never in it, where the framework's `assetPath()` reads it: native loaders cannot open `phar://`. [Build pipeline](core/build-pipeline.md) steps 5, 9 and 10.
+
+* **Releases**: `build.json` `releases` (`targets`, `composer`, `env_file`) and `--release`; the stage installs from the release's composer file and its lock or none, and the installed packages' `ext-*` and `jovian/*` packages join the manifest. Env files never ship in the phar. [Build pipeline](core/build-pipeline.md) steps 2a, 3 and 5.
+
+* **Fix**: the stage's `composer install` ignores `ext-*` platform requirements (`--ignore-platform-req=ext-*`), as its comment always said: a Linux release requiring ext-epoll failed to install on the Mac building it. The PHP version is still checked against the PHP running the build; the build compiles every required extension into the target's runtime. [Build pipeline](core/build-pipeline.md) step 5.

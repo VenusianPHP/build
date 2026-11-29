@@ -18,7 +18,7 @@ it('names each missing piece of a Venusian app', function () {
         'bootstrap/app.php is missing',
     ]);
 
-    file_put_contents($dir.'/composer.json', '{"require":{"venusian/framework":"^0.10"}}');
+    file_put_contents($dir.'/composer.json', '{"require":{"venusian/framework":"^0.11"}}');
     touch($dir.'/computer');
     mkdir($dir.'/bootstrap');
     touch($dir.'/bootstrap/app.php');

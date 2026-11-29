@@ -12,9 +12,10 @@ use Venusian\Build\Sources\Sources;
  * configure flags; a plain name otherwise comes from php-io-extensions on the
  * build's line, and a name with a vendor (phpredis/phpredis) is that php-ext
  * package, compiled under the extension name it declares. An extension whose
- * php-ext metadata leaves the OS out is left out and reported, as are GTK and
- * Qt on macOS, where apps ship AppKit; one that cannot build at the build's
- * thread safety stops it by name.
+ * php-ext metadata leaves the OS out is left out and reported, as are GTK, Qt
+ * and GStreamer on macOS, which link Homebrew's libraries where a macOS build
+ * ships AppKit or Raven; one that cannot build at the build's thread safety
+ * stops it by name.
  */
 final class ExtensionSet
 {
@@ -43,23 +44,30 @@ final class ExtensionSet
     /** Always in PHP; never named to configure. */
     public const ALWAYS = ['core', 'date', 'hash', 'json', 'pcre', 'random', 'reflection', 'spl', 'standard'];
 
-    /** What the framework requires of every app, the OS's loop backend, HTTP on the loop, and rasterize, Surface's 'extended' drawing driver in C (Angel, 2026-10-09). */
+    /** What the framework requires of every app, the OS's loop backend, and HTTP on the loop (multicurl, the framework's async driver). */
     public const BASE = [
-        'linux' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'epoll', 'pcurl', 'rasterize'],
-        'darwin' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'kqueue', 'pcurl', 'rasterize'],
+        'linux' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'epoll', 'multicurl'],
+        'darwin' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'kqueue', 'multicurl'],
     ];
 
     /** An extension that pulls another in: declared by PHP_ADD_EXTENSION_DEP in its config.m4. */
     private const NEEDS = [
         'dom' => ['libxml'], 'simplexml' => ['libxml'], 'xml' => ['libxml'], 'xmlreader' => ['libxml'], 'xmlwriter' => ['libxml'],
-        'pdo_mysql' => ['pdo', 'mysqlnd'], 'pdo_pgsql' => ['pdo'], 'pdo_sqlite' => ['pdo'], 'pcurl' => ['curl'], 'epoll' => ['sockets'],
+        'pdo_mysql' => ['pdo', 'mysqlnd'], 'pdo_pgsql' => ['pdo'], 'pdo_sqlite' => ['pdo'], 'multicurl' => ['curl'], 'epoll' => ['sockets'],
         'mysqli' => ['mysqlnd'], 'soap' => ['libxml'], 'xsl' => ['libxml', 'dom'],
         // phpredis compiles its session handler against ext/session by default and declares no dependency for it.
         'redis' => ['session'],
     ];
 
-    /** Toolkits a macOS build never ships (Angel, 2026-10-09). */
-    private const NOT_ON_DARWIN = ['gtk', 'qt'];
+    /**
+     * What a macOS build never ships, and why: each links Homebrew's libraries, and the .app
+     * links only the OS and its own Frameworks. Toolkits: Angel, 2026-10-09; gstreamer: 2026-11-28.
+     */
+    private const NOT_ON_DARWIN = [
+        'gtk' => 'a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing',
+        'qt' => 'a macOS build ships AppKit or Raven; GTK and Qt run on a Mac from source for testing',
+        'gstreamer' => "it links Homebrew's GStreamer, which a macOS build does not ship; AVKit plays video there",
+    ];
 
     /**
      * @param  string  $os  linux or darwin: the OS the binary runs on, as php-ext os-families names it
@@ -120,8 +128,8 @@ final class ExtensionSet
             if ($this->os === 'darwin' && in_array($name, self::UNCOMPILED_DARWIN, true)) {
                 throw new RuntimeException("{$name} ships with php-src, but a macOS build has no library for it: neither the macOS SDK nor venusian build's static set carries one; ask for it on VenusianPHP/build.");
             }
-            if ($this->os === 'darwin' && in_array($name, self::NOT_ON_DARWIN, true)) {
-                $report("Leaving out {$name}: a macOS build ships AppKit; GTK and Qt run on a Mac from source for testing");
+            if ($this->os === 'darwin' && isset(self::NOT_ON_DARWIN[$name])) {
+                $report("Leaving out {$name}: ".self::NOT_ON_DARWIN[$name]);
 
                 continue;
             }

@@ -131,7 +131,7 @@ final class DebTarget implements Target
             $report('Starting it once to check it boots');
             // The binary runs the <binary>.phar beside it, as installed: both go to a scratch directory, never into out/, which package.sh ships.
             try {
-                $this->docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
+                $this->docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
             } catch (RuntimeException $e) {
                 throw new RuntimeException(BootCheck::failure($manifest->name, $e->getMessage()), 0, $e);
             }
@@ -221,6 +221,9 @@ final class DebTarget implements Target
         $arch = $this->debianArch();
 
         $files->copy($phar, "{$dir}/app.phar");
+        if (! is_null($assets = PharBuilder::assetsBeside($phar))) {
+            $files->mirror($assets, "{$dir}/".PharBuilder::ASSETS);
+        }
         file_put_contents("{$dir}/kebab", $kebab);
         file_put_contents("{$dir}/id", $manifest->id);
         file_put_contents("{$dir}/arch", $arch);

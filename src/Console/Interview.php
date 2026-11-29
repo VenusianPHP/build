@@ -28,7 +28,7 @@ final class Interview
         $version = text(label: 'Version', default: $manifest->version, required: true, validate: fn (string $v): ?string => preg_match(BuildJson::VERSION, $v) ? null : 'Start with a digit; use only digits, letters, . ~ + and - (Debian takes it as the package version).');
 
         $sketch = $manifest->sketch;
-        if (is_null($sketch) && count($manifest->sketches) > 1) {
+        if (is_null($manifest->entry) && is_null($sketch) && count($manifest->sketches) > 1) {
             $sketch = (string) select(label: 'Sketch the app runs', options: $manifest->sketches);
         }
 
@@ -107,9 +107,9 @@ final class Interview
 
     private function settled(Manifest $manifest): Manifest
     {
-        if (is_null($manifest->sketch)) {
+        if (is_null($manifest->entry) && is_null($manifest->sketch)) {
             throw new RuntimeException($manifest->sketches === []
-                ? 'No sketch under app/Runner/Sketches; a packaged app runs one sketch.'
+                ? 'No main application and no sketch under app/Runner/Sketches; a packaged app runs its main application or one sketch.'
                 : 'Several sketches ('.implode(', ', $manifest->sketches).'): set sketch in build.json, or run with a terminal to choose.');
         }
 

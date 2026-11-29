@@ -5,9 +5,9 @@ namespace Venusian\Build\Tests\Fakes;
 use Venusian\Build\Sources\Sources;
 
 /**
- * Sources over a fake Packagist: every php-io-extensions name has one v0.10.0
- * release at ref-<name> with php-ext metadata (pcurl builds from ext/, appkit
- * is darwin only, kqueue excludes linux) and no 0.10.x-dev branch; gtk, pcurl
+ * Sources over a fake Packagist: every php-io-extensions name has one v0.11.0
+ * release at ref-<name> with php-ext metadata (raven builds from lib/, appkit
+ * is darwin only, kqueue excludes linux) and no 0.11.x-dev branch; gtk, multicurl
  * and qt declare apt packages; downloads write "A:<url>".
  */
 final class FakeSources
@@ -15,7 +15,7 @@ final class FakeSources
     public static function packagist(string $url): string
     {
         if (str_starts_with($url, 'https://www.php.net/releases/')) {
-            return json_encode(['version' => '8.4.26']);
+            return json_encode(['version' => '8.4.28']);
         }
         if (str_starts_with($url, 'https://packagist.org/search.json')) {
             return json_encode(['results' => []]);
@@ -32,15 +32,15 @@ final class FakeSources
         $name = str_replace('~dev', '', basename($url, '.json'));
         $apt = [
             'gtk' => ['build' => ['libgtk-4-dev'], 'recommends' => ['libgtk-4-media-gstreamer']],
-            'pcurl' => ['build' => ['libcurl4-openssl-dev']],
+            'multicurl' => ['build' => ['libcurl4-openssl-dev']],
             'qt' => ['build' => ['qt6-base-dev', 'qt6-multimedia-dev'], 'depends' => ['qt6-wayland']],
         ][$name] ?? null;
 
         return json_encode(['packages' => ["php-io-extensions/{$name}" => [[
-            'version' => 'v0.10.0',
+            'version' => 'v0.11.0',
             'dist' => ['url' => "https://x/{$name}.zip", 'reference' => "ref-{$name}"],
             'php-ext' => [
-                'build-path' => $name === 'pcurl' ? 'ext' : null,
+                'build-path' => $name === 'raven' ? 'lib' : null,
                 'configure-options' => [['name' => "enable-{$name}"]],
                 'os-families' => $name === 'appkit' ? ['darwin'] : null,
                 'os-families-exclude' => $name === 'kqueue' ? ['linux'] : null,

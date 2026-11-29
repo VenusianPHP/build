@@ -96,7 +96,7 @@ final class FakeMac
         @mkdir($stage.'/out', 0777, true);
         file_put_contents($stage.'/out/venusian', 'BINARY');
 
-        return [0, "Venusian SAPI 0.10.2, PHP 8.4.26 NTS\n", ''];
+        return [0, "Venusian SAPI 0.11.1, PHP 8.4.28 NTS\n", ''];
     }
 
     /** As a real detach leaves it: the mount point empty. @return array{0: int, 1: string, 2: string} */

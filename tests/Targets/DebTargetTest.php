@@ -33,7 +33,7 @@ beforeEach(function () {
 
     $this->manifest = Manifest::fromJson(json_encode([
         'name' => 'Star Gazer', 'id' => 'com.venusian.stargazer', 'version' => '1.2.0', 'sketch' => 'stargazer', 'sketches' => ['stargazer'],
-        'icon' => 'art/icon.png', 'extensions' => ['ctype', 'gtk', 'mbstring', 'pcurl', 'dom'],
+        'icon' => 'art/icon.png', 'extensions' => ['ctype', 'gtk', 'mbstring', 'multicurl', 'dom'],
         'targets' => ['linux-x86_64'], 'base_path' => $this->root.'/app', 'summary' => 'The sky, daily', 'description' => "NASA's picture of the day.\n\nAnd more.",
         'author' => 'Angel <a@b.c>', 'homepage' => 'https://venusian.dev', 'license' => 'MIT', 'category' => 'Education', 'windowed' => true,
     ]));
@@ -69,11 +69,11 @@ it('builds the image locally when the registry has none, pushes everything, comp
         ->and($this->fake->commands[4])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'rm', '-rf', 'in', 'out', 'pkg']);
 
     $in = $this->root.'/pushed-1/in';
-    expect(file_get_contents($in.'/php.version'))->toBe('8.4.26')
-        ->and(file_get_contents($in.'/extensions.list'))->toBe("epoll\t.\npcurl\text\nrasterize\t.\ngtk\t.\n")
+    expect(file_get_contents($in.'/php.version'))->toBe('8.4.28')
+        ->and(file_get_contents($in.'/extensions.list'))->toBe("epoll\t.\nmulticurl\t.\ngtk\t.\n")
         ->and(file_get_contents($in.'/configure.args'))->toBe(implode("\n", [
             '--disable-all', '--disable-cli', '--disable-cgi', '--disable-phpdbg', '--disable-rpath', '--enable-venusian', '--enable-phar',
-            '--enable-ctype', '--enable-filter', '--enable-mbstring', '--with-openssl', '--enable-pdo', '--enable-epoll', '--enable-pcurl', '--enable-rasterize',
+            '--enable-ctype', '--enable-filter', '--enable-mbstring', '--with-openssl', '--enable-pdo', '--enable-epoll', '--enable-multicurl',
             '--enable-gtk', '--enable-dom', '--enable-sockets', '--with-curl', '--with-libxml',
         ])."\n")
         ->and(is_file($in.'/php-src.tar.xz'))->toBeTrue()
@@ -81,6 +81,7 @@ it('builds the image locally when the registry has none, pushes everything, comp
         ->and(is_file($in.'/ext/gtk.zip'))->toBeTrue()
         ->and(is_file($in.'/ext/epoll.zip'))->toBeTrue()
         ->and(file_get_contents($in.'/deb/app.phar'))->toBe('PHAR')
+        ->and(is_dir($in.'/deb/assets'))->toBeFalse()
         ->and(file_get_contents($in.'/deb/kebab'))->toBe('star-gazer')
         ->and(file_get_contents($in.'/deb/arch'))->toBe('amd64')
         ->and(file_get_contents($in.'/deb/icon.size'))->toBe('64')
@@ -99,11 +100,11 @@ it('builds the image locally when the registry has none, pushes everything, comp
         ->and(file_get_contents($in.'/deb/metainfo.xml'))->toContain('<project_license>MIT</project_license>')
         ->and(file_get_contents($in.'/deb/copyright'))->toContain('License: MIT')
         ->and($this->fake->commands[6])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', 'recipe.sh'])
-        ->and($this->fake->commands[7])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/.venusian-boot-check.php'])
+        ->and($this->fake->commands[7])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/.venusian-boot-check.php'])
         ->and($this->lines)->toContain('Starting it once to check it boots')
         ->and($this->lines)->toContain('Building linux-x86_64 on docker context gamingpc')
-        ->and($this->lines)->toContain('Compiling PHP 8.4.26 NTS with the Venusian SAPI v0.10.2 and ctype, filter, mbstring, openssl, pdo, epoll, pcurl, rasterize, gtk, dom, sockets, curl, libxml')
-        ->and($this->lines)->toContain('From Packagist: epoll v0.10.0 (ref-epo), pcurl v0.10.0 (ref-pcu), rasterize v0.10.0 (ref-ras), gtk v0.10.0 (ref-gtk)');
+        ->and($this->lines)->toContain('Compiling PHP 8.4.28 NTS with the Venusian SAPI v0.11.1 and ctype, filter, mbstring, openssl, pdo, epoll, multicurl, gtk, dom, sockets, curl, libxml')
+        ->and($this->lines)->toContain('From Packagist: epoll v0.11.0 (ref-epo), multicurl v0.11.0 (ref-mul), gtk v0.11.0 (ref-gtk)');
 });
 
 it('hashes the set from the PHP version, SAPI tag, thread safety, flags and extension versions, the same twice', function () {
@@ -181,11 +182,11 @@ it('refuses an extension name it cannot compile', function () {
 it('leaves out extensions whose php-ext metadata excludes Linux, and says so', function () {
     ($this->target)('x86_64', ['linux-x86_64' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest->with(['extensions' => ['appkit', 'gtk', 'kqueue']]), $this->root.'/build', $this->report);
 
-    expect(file_get_contents($this->root.'/pushed-1/in/extensions.list'))->toBe("epoll\t.\npcurl\text\nrasterize\t.\ngtk\t.\n")
+    expect(file_get_contents($this->root.'/pushed-1/in/extensions.list'))->toBe("epoll\t.\nmulticurl\t.\ngtk\t.\n")
         ->and(file_get_contents($this->root.'/pushed-1/in/configure.args'))->not->toContain('appkit')
         ->and(is_file($this->root.'/pushed-1/in/ext/appkit.zip'))->toBeFalse()
-        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.10.0 builds on darwin only')
-        ->and($this->lines)->toContain('Leaving out kqueue: php-io-extensions/kqueue v0.10.0 does not build on linux');
+        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.11.0 builds on darwin only')
+        ->and($this->lines)->toContain('Leaving out kqueue: php-io-extensions/kqueue v0.11.0 does not build on linux');
 });
 
 it('clears the previous inputs in the volume before pushing, so a dropped icon does not ride along', function () {
@@ -232,7 +233,7 @@ it('compiles PHP\'s own extensions in by flag, never through Packagist, with wha
     $args = file_get_contents($this->root.'/pushed-1/in/configure.args');
     expect($args)->toContain("--with-sodium\n")->toContain("--enable-gd\n")->toContain("--with-mysqli\n")->toContain("--enable-mysqlnd\n")
         ->toContain("--with-xsl\n")->toContain("--enable-dom\n")->toContain("--with-libxml\n")
-        ->and(glob($this->root.'/pushed-1/in/ext/*.zip'))->toBe([$this->root.'/pushed-1/in/ext/epoll.zip', $this->root.'/pushed-1/in/ext/pcurl.zip', $this->root.'/pushed-1/in/ext/rasterize.zip']);
+        ->and(glob($this->root.'/pushed-1/in/ext/*.zip'))->toBe([$this->root.'/pushed-1/in/ext/epoll.zip', $this->root.'/pushed-1/in/ext/multicurl.zip']);
 });
 
 it('names a php-src extension it does not compile yet instead of looking for it on Packagist', function (string $name) {
@@ -256,4 +257,13 @@ it('stops before packaging when the app does not boot in the container', functio
     expect(fn () => ($this->target)('x86_64', ['linux-x86_64' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report))
         ->toThrow(RuntimeException::class, 'Star Gazer does not start; the built binary, booting the packaged app, said:');
     expect(array_filter($this->fake->commands, fn (array $c): bool => in_array('package.sh', $c, true)))->toBe([]);
+});
+
+it('ships the assets beside the phar in the package and in the boot check', function () {
+    mkdir($this->root.'/assets/icons', 0777, true);
+    file_put_contents($this->root.'/assets/icons/star.png', 'PNG');
+
+    ($this->target)('x86_64', ['linux-x86_64' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report);
+
+    expect(file_get_contents($this->root.'/pushed-1/in/deb/assets/icons/star.png'))->toBe('PNG');
 });

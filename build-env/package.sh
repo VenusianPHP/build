@@ -1,6 +1,6 @@
 #!/bin/sh
 # Lays out and builds the .deb. Inputs in /work/in/deb: control (without Depends),
-# kebab, id, arch, version, app.phar, optional desktop, metainfo.xml, icon.png + icon.size,
+# kebab, id, arch, version, app.phar, optional assets/ (shipped beside the phar), optional desktop, metainfo.xml, icon.png + icon.size,
 # copyright, depends (comma-separated run-time packages, may be empty). The binary is
 # /work/out/venusian. Output: /work/out/<kebab>_<version>_<arch>.deb
 set -eu
@@ -15,6 +15,11 @@ cp out/venusian "$ROOT/usr/lib/$KEBAB/$KEBAB"
 strip --strip-unneeded "$ROOT/usr/lib/$KEBAB/$KEBAB"
 cp $D/app.phar "$ROOT/usr/lib/$KEBAB/$KEBAB.phar"
 chmod 0755 "$ROOT/usr/lib/$KEBAB/$KEBAB"; chmod 0644 "$ROOT/usr/lib/$KEBAB/$KEBAB.phar"
+if [ -d $D/assets ]; then
+    cp -R $D/assets "$ROOT/usr/lib/$KEBAB/assets"
+    find "$ROOT/usr/lib/$KEBAB/assets" -type d -exec chmod 0755 {} +
+    find "$ROOT/usr/lib/$KEBAB/assets" -type f -exec chmod 0644 {} +
+fi
 ln -s "../lib/$KEBAB/$KEBAB" "$ROOT/usr/bin/$KEBAB"
 cp $D/copyright "$ROOT/usr/share/doc/$KEBAB/copyright"
 

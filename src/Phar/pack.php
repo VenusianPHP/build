@@ -7,8 +7,10 @@
  * symlinks, so a vendor package installed from a path repository (a
  * symlink out of the stage) ships as files like any other.
  *
- * The stub hands rocket the sketch as its first argument, so the packaged
- * app runs that sketch; any further arguments pass through. Named a script
+ * The stub runs the app's main application through its entry script, the
+ * way `php <entry>` would, with the arguments after it. An app without one
+ * runs its sketch: the stub hands rocket the sketch as its first argument,
+ * and any further arguments pass through. Named a script
  * inside itself as the first argument, it runs that script instead, the way
  * `php <script>` would: the framework's process pools spawn PHP_BINARY on
  * their worker script, and in a packaged app PHP_BINARY is this binary.
@@ -17,7 +19,14 @@
 [, $stage, $output, $metadata] = $argv;
 $stage = rtrim($stage, '/');
 $metadata = json_decode($metadata, true, flags: JSON_THROW_ON_ERROR);
-$sketch = var_export((string) $metadata['sketch'], true);
+$entry = $metadata['entry'] ?? null;
+$run = is_string($entry) && $entry !== ''
+    ? '$argv = $_SERVER[\'argv\'] = ['.var_export($entry, true).', ...array_slice($_SERVER[\'argv\'] ?? [], 1)];'."\n"
+        .'$argc = $_SERVER[\'argc\'] = count($argv);'."\n"
+        .'require \'phar://\'.__FILE__.\'/\'.'.var_export($entry, true).';'
+    : '$argv = $_SERVER[\'argv\'] = [\'rocket\', '.var_export((string) $metadata['sketch'], true).', ...array_slice($_SERVER[\'argv\'] ?? [], 1)];'."\n"
+        .'$argc = $_SERVER[\'argc\'] = count($argv);'."\n"
+        .'require \'phar://\'.__FILE__.\'/rocket\';';
 
 $files = static function () use ($stage): Generator {
     $iterator = new RecursiveIteratorIterator(
@@ -45,8 +54,6 @@ if (\$script !== '' && (str_starts_with(\$script, \$self[0]) || str_starts_with(
     require \$script;
     return;
 }
-\$argv = \$_SERVER['argv'] = ['rocket', {$sketch}, ...array_slice(\$_SERVER['argv'] ?? [], 1)];
-\$argc = \$_SERVER['argc'] = count(\$argv);
-require 'phar://'.__FILE__.'/rocket';
+{$run}
 __HALT_COMPILER();
 PHP);

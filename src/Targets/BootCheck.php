@@ -43,7 +43,7 @@ final class BootCheck
         $files->mkdir($home);
 
         try {
-            // The phar's stub runs a script inside itself only when named by its real path; any other name runs the sketch.
+            // The phar's stub runs a script inside itself only when named by its real path; any other name runs the app.
             $real = realpath($phar) ?: $phar;
             [$code, $out, $err] = ($this->exec)([$binary, "phar://{$real}/".PharBuilder::BOOT_CHECK], ['HOME' => $home, 'XDG_DATA_HOME' => "{$home}/.local/share"]);
         } finally {

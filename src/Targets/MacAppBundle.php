@@ -6,10 +6,11 @@ use Closure;
 use RuntimeException;
 use Symfony\Component\Filesystem\Filesystem;
 use Venusian\Build\App\Manifest;
+use Venusian\Build\Phar\PharBuilder;
 use Venusian\Build\Runtime\MacLibraries;
 
 /**
- * <Name>.app/Contents/{Info.plist, MacOS/<kebab>, Resources/<kebab>.phar,
+ * <Name>.app/Contents/{Info.plist, MacOS/<kebab>, Resources/<kebab>.phar, Resources/assets/,
  * Resources/AppIcon.icns, Frameworks/*.dylib, Resources/vulkan/icd.d/MoltenVK_icd.json}
  *
  * The binary is the Venusian SAPI, which finds its phar at
@@ -70,6 +71,9 @@ final class MacAppBundle
         $this->files->copy($binary, "{$contents}/MacOS/{$kebab}", true);
         $this->files->chmod("{$contents}/MacOS/{$kebab}", 0755);
         $this->files->copy($phar, "{$contents}/Resources/{$kebab}.phar", true);
+        if (! is_null($assets = PharBuilder::assetsBeside($phar))) {
+            $this->files->mirror($assets, "{$contents}/Resources/".PharBuilder::ASSETS);
+        }
         $this->frameworks($binary, $prefix, $contents);
 
         $icon = $this->icon($manifest, $app);

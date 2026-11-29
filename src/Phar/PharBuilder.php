@@ -8,6 +8,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Venusian\Build\App\Manifest;
+use Venusian\Build\App\ManifestReader;
 use Venusian\Build\Extensions\ExtensionScan;
 use Venusian\Build\Extensions\SymbolMap;
 
@@ -15,6 +16,11 @@ use Venusian\Build\Extensions\SymbolMap;
  * Packs an app and its production vendor into a phar whose stub runs rocket
  * with the chosen sketch. The phar is written by a child PHP with
  * phar.readonly off; this process never needs that setting.
+ *
+ * The app's assets/ stays out of the phar: native image, font and sound
+ * loaders cannot open phar:// paths, so it is written as real files in an
+ * assets/ directory beside the phar, and every target ships it beside the
+ * phar it installs, where the framework's assetPath() finds it.
  */
 final class PharBuilder
 {
@@ -26,6 +32,9 @@ final class PharBuilder
 
     /** @var list<string> directories that never ship; vendor is rebuilt without dev packages */
     private const EXCLUDED = ['vendor', 'storage', 'tests', 'build', '.git', '.idea', '.vscode', '.zed', 'bootstrap/cache', 'node_modules'];
+
+    /** The app's top-level directory of files that ship beside the phar, never in it. */
+    public const ASSETS = 'assets';
 
     /** @var list<string> writable directories every packaged app starts with; seeded into the data directory on first run */
     private const WRITABLE = ['storage/app/private', 'storage/app/public', 'storage/framework/cache/data', 'storage/logs', 'database'];
@@ -40,12 +49,16 @@ final class PharBuilder
         $this->scan = $scan ?? new ExtensionScan(SymbolMap::shipped());
     }
 
-    /** @return array{added: array<string, string>, uses: array<string, list<string>>} the scan: extension => why, from the app's own code and database; extension => packages, from vendor */
+    /**
+     * @return array{added: array<string, string>, uses: array<string, list<string>>, requires: list<string>, windowed: bool}
+     *         the scan: extension => why, from the app's own code and database; extension => packages, from vendor;
+     *         and the staged install: the extensions its packages require, and whether a toolkit (a jovian/* package) is among them
+     */
     public function build(string $app_dir, Manifest $manifest, string $output, ?Closure $report = null): array
     {
         $report ??= static function (string $line): void {};
-        if (! is_string($manifest->sketch) || $manifest->sketch === '') {
-            throw new RuntimeException('No sketch to run: set build.sketch or choose one in the interview.');
+        if (is_null($manifest->entry) && (! is_string($manifest->sketch) || $manifest->sketch === '')) {
+            throw new RuntimeException('No main application and no sketch to run: set build.sketch or choose one in the interview.');
         }
         $driver = $manifest->database['driver'] ?? null;
         if ($driver !== null && $driver !== 'sqlite') {
@@ -57,8 +70,10 @@ final class PharBuilder
 
         try {
             $this->copyApp(rtrim($app_dir, '/'), $stage);
+            $this->stageComposer(rtrim($app_dir, '/'), $stage, $manifest->composer);
             $this->absolutePathRepositories(rtrim($app_dir, '/'), $stage);
             $this->installProductionVendor($stage);
+            $installed = $this->installed($stage);
             $this->publishPathPackages(rtrim($app_dir, '/'), $stage);
             $this->dumpAutoloader($stage);
             $this->writeWritableDirectories($stage);
@@ -69,6 +84,7 @@ final class PharBuilder
             }
             $this->files->copy(__DIR__.'/boot-check.php', "{$stage}/".self::BOOT_CHECK, true);
             $found = $this->scan->scan($stage);
+            $this->writeAssets(rtrim($app_dir, '/'), dirname($output));
             if ($driver === 'sqlite') {
                 $found['added']['pdo_sqlite'] ??= "config/database.php's default connection is sqlite";
             }
@@ -80,6 +96,7 @@ final class PharBuilder
                 'id' => $manifest->id,
                 'version' => $manifest->version,
                 'sketch' => $manifest->sketch,
+                'entry' => $manifest->entry,
             ], JSON_THROW_ON_ERROR)]);
             $process->setTimeout(600)->run();
 
@@ -87,7 +104,7 @@ final class PharBuilder
                 throw new RuntimeException('Packing the phar failed: '.$process->getErrorOutput().$process->getOutput());
             }
 
-            return $found;
+            return [...$found, ...$installed];
         } finally {
             $this->files->remove($stage);
         }
@@ -106,6 +123,71 @@ final class PharBuilder
         return [$this->php_binary, $composer];
     }
 
+    /**
+     * A release's composer file becomes the stage's composer.json, and the lock beside it its
+     * composer.lock; with no lock beside it, the stage has none, and composer install resolves
+     * the release's requirements: the app's composer.lock belongs to composer.json.
+     */
+    private function stageComposer(string $app_dir, string $stage, string $composer): void
+    {
+        if ($composer === 'composer.json') {
+            return;
+        }
+
+        $this->files->copy("{$app_dir}/{$composer}", "{$stage}/composer.json", true);
+        $lock = "{$app_dir}/".ManifestReader::lockFor($composer);
+        is_file($lock) ? $this->files->copy($lock, "{$stage}/composer.lock", true) : $this->files->remove("{$stage}/composer.lock");
+    }
+
+    /**
+     * What the staged install holds: every ext-* its packages and the app require, and whether a
+     * toolkit package (jovian/*) is among them. The install is the release's, lock or none.
+     *
+     * @return array{requires: list<string>, windowed: bool}
+     */
+    private function installed(string $stage): array
+    {
+        $installed = json_decode((string) file_get_contents("{$stage}/vendor/composer/installed.json"), true, flags: JSON_THROW_ON_ERROR);
+        $root = json_decode((string) file_get_contents("{$stage}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
+        $requires = [];
+        $windowed = false;
+
+        foreach ([...($installed['packages'] ?? []), $root] as $package) {
+            $windowed = $windowed || str_starts_with((string) ($package['name'] ?? ''), 'jovian/');
+            foreach (array_keys((array) ($package['require'] ?? [])) as $requirement) {
+                if (str_starts_with((string) $requirement, 'ext-')) {
+                    $requires[] = strtolower(substr((string) $requirement, 4));
+                }
+            }
+        }
+        $requires = array_values(array_unique($requires));
+        sort($requires);
+
+        return ['requires' => $requires, 'windowed' => $windowed];
+    }
+
+    /**
+     * The assets/ directory beside $phar, or null when the app ships none.
+     */
+    public static function assetsBeside(string $phar): ?string
+    {
+        $assets = dirname($phar).'/'.self::ASSETS;
+
+        return is_dir($assets) ? $assets : null;
+    }
+
+    /** The app's published assets/ files, as real files in $dir/assets; none, and no directory, when it has none. */
+    private function writeAssets(string $app_dir, string $dir): void
+    {
+        $this->files->remove("{$dir}/".self::ASSETS);
+
+        foreach (PublishedFiles::in($app_dir, self::EXCLUDED) as $path) {
+            if (str_starts_with($path, self::ASSETS.'/') && basename($path) !== '.DS_Store') {
+                $this->files->copy("{$app_dir}/{$path}", "{$dir}/{$path}", true);
+            }
+        }
+    }
+
     private function copyApp(string $app_dir, string $stage): void
     {
         // Directories only: a file named like one (bin/build) ships.
@@ -113,7 +195,8 @@ final class PharBuilder
 
         foreach (PublishedFiles::in($app_dir, self::EXCLUDED) as $path) {
             $name = basename($path);
-            if (preg_match($excluded, $path) || $name === '.env' || str_starts_with($name, '.env.') || str_ends_with($name, '.log') || $name === '.DS_Store') {
+            // Every env file stays out, a release's env/<name>.env too: the packaged .env is written from the manifest.
+            if (str_starts_with($path, self::ASSETS.'/') || preg_match($excluded, $path) || $name === '.env' || str_starts_with($name, '.env.') || str_ends_with($name, '.env') || str_ends_with($name, '.log') || $name === '.DS_Store') {
                 continue;
             }
             $this->files->copy("{$app_dir}/{$path}", "{$stage}/{$path}", true);
@@ -177,8 +260,9 @@ final class PharBuilder
     private function installProductionVendor(string $stage): void
     {
         $process = new Process(
-            // Platform requirements are the runtime's business: the compiled-in extensions, not the PHP running composer.
-            [...$this->composer(), 'install', '--no-dev', '--no-interaction', '--no-scripts', '--no-plugins', '--no-progress', '--no-ansi'],
+            // Extension requirements are the runtime's business: the build compiles every ext-* the install requires,
+            // for a target that need not be this machine (epoll for Linux, built on a Mac). The PHP version is still checked.
+            [...$this->composer(), 'install', '--no-dev', '--no-interaction', '--no-scripts', '--no-plugins', '--no-progress', '--no-ansi', '--ignore-platform-req=ext-*'],
             $stage,
             ['COMPOSER_NO_INTERACTION' => '1'],
         );

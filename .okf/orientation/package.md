@@ -1,9 +1,9 @@
 ---
 type: Orientation
 title: Package
-description: venusian/build 0.10.0 — the venusian-tool package that adds `venusian build` to the installer.
+description: venusian/build 0.11.1 — the venusian-tool package that adds `venusian build` to the installer.
 resource: composer.json
-tags: [orientation, build, installer, 0.10]
+tags: [orientation, build, installer, 0.11]
 status: draft
 generated: { by: "claude-fable-5-1", at: "2026-10-08T00:00:00Z" }
 sources:
@@ -22,9 +22,9 @@ sources:
 
 | Field | Value |
 |---|---|
-| Name | `venusian/build` 0.10.0[^composer] |
+| Name | `venusian/build` 0.11.1[^composer] |
 | Type | `venusian-tool`[^composer][^test] |
-| PHP | `^8.4\|^8.5\|^8.6` |
+| PHP | `~8.4.27\|\|^8.5.12` |
 | Namespace | `Venusian\Build\` → `src/` |
 | Bin | none; `extra.venusian.commands` names `Venusian\Build\Console\BuildCommand`[^composer][^test] |
 | Install | `venusian install:sdk` = `composer global require venusian/build` |
@@ -33,7 +33,7 @@ The installer's `bin/venusian` reads every installed package of type `venusian-t
 
 # Boundary
 
-The framework ships no build code. This package reads the app's files itself (`build.json`, `config/app.php`, `app/Runner/Sketches`, `composer.lock`) and packs the phar in a child PHP. The framework's only part is packaged mode: where a phar-based app writes.[^command]
+The framework ships no build code. This package reads the app's files itself (`build.json`, `config/app.php`, `bootstrap/main.php` and the entry script, `app/Runner/Sketches`, the composer file and its lock) and packs the phar in a child PHP. The framework's only part is packaged mode: where a phar-based app writes, and `assetPath()`, where it reads the `assets/` a build ships beside the phar.[^command]
 
 [^composer]: name, type, extra.venusian.commands
 [^command]: BuildCommand
