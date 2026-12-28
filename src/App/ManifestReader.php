@@ -31,7 +31,7 @@ final class ManifestReader
 
         $app_id = $config['app']['id'] ?? null;
         if (! is_string($app_id) || $app_id === '') {
-            throw new RuntimeException("config/app.php has no app.id; add 'id' => env('APP_ID', 'com.venusian.app') under name (framework 0.11 ships it).");
+            throw new RuntimeException("config/app.php has no app.id; add 'id' => env('APP_ID', 'com.venusian.app') under name (framework 0.12 ships it).");
         }
 
         $id = $build['id'] ?? $app_id;

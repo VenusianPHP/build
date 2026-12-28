@@ -16,11 +16,6 @@ use Throwable;
  */
 final class Sources
 {
-    public const SAPI = 'v0.11.1';
-
-    /** The line every extension is taken from: its LINE.x-dev branch, else its newest LINE tag. */
-    public const LINE = '0.11';
-
     private const VENDOR = 'php-io-extensions';
 
     /**
@@ -49,8 +44,10 @@ final class Sources
     }
 
     /** @return array{path: string, version: string} */
-    public function sapi(string $tag = self::SAPI): array
+    public function sapi(?string $tag = null): array
     {
+        $tag ??= Pin::SAPI->value;
+
         return ['path' => $this->fetch("https://github.com/VenusianPHP/sapi/archive/refs/tags/{$tag}.tar.gz", "sapi/sapi-{$tag}.tar.gz"), 'version' => $tag];
     }
 
@@ -151,7 +148,7 @@ final class Sources
         $branch = $this->index("{$package}~dev", $package);
         $release = null;
         foreach (self::entries($branch, $package) as $entry) {
-            if (($entry['version'] ?? null) === self::LINE.'.x-dev') {
+            if (($entry['version'] ?? null) === Pin::LINE->value.'.x-dev') {
                 $release = $entry;
                 break;
             }
@@ -165,9 +162,9 @@ final class Sources
                     ? "no php-ext package on Packagist matches {$name}."
                     : 'name the package that provides it in build.json extensions, one of: '.implode(', ', $found).'.'));
             }
-            $line = array_filter(self::entries($tags, $package), fn (array $entry): bool => (bool) preg_match('/^v?'.preg_quote(self::LINE, '/').'\.\d+$/', (string) ($entry['version'] ?? '')));
+            $line = array_filter(self::entries($tags, $package), fn (array $entry): bool => (bool) preg_match('/^v?'.preg_quote(Pin::LINE->value, '/').'\.\d+$/', (string) ($entry['version'] ?? '')));
             usort($line, fn (array $a, array $b): int => version_compare(ltrim((string) $b['version'], 'v'), ltrim((string) $a['version'], 'v')));
-            $release = $line[0] ?? throw new RuntimeException("{$package} has no ".self::LINE.'.x-dev branch and no '.self::LINE." tag on Packagist; publish one, or drop {$name} from the app.");
+            $release = $line[0] ?? throw new RuntimeException("{$package} has no ".Pin::LINE->value.'.x-dev branch and no '.Pin::LINE->value." tag on Packagist; publish one, or drop {$name} from the app.");
         }
 
         return $release;

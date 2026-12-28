@@ -13,8 +13,8 @@ it('declares only command classes that exist, as a venusian-tool package', funct
     }
 });
 
-it('is on the 0.11 line, which venusian install:sdk requires as venusian/build:^0.11', function () {
+it('is on the 0.12 line, which venusian install:sdk requires as venusian/build:^0.12', function () {
     $manifest = json_decode((string) file_get_contents(dirname(__DIR__).'/composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
-    expect($manifest['version'])->toMatch('/^0\.11\.\d+$/');
+    expect($manifest['version'])->toMatch('/^0\.12\.\d+$/');
 });

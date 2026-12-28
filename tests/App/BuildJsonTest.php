@@ -70,7 +70,7 @@ it('refuses a target it does not know', function () {
     file_put_contents($this->root.'/build.json', '{"entry": "main", "targets": ["windows-x86_64"]}');
 
     (new BuildJson($this->root))->read();
-})->throws(RuntimeException::class, 'build.json targets: windows-x86_64 is not one of macos-arm64, linux-arm64, linux-x86_64');
+})->throws(RuntimeException::class, 'build.json targets: windows-x86_64 is not one of macos-arm64, linux-arm64, linux-x86_64, linux-armhf');
 
 it('refuses a version Debian would not take', function () {
     file_put_contents($this->root.'/build.json', '{"entry": "main", "version": "v1"}');

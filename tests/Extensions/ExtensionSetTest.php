@@ -35,7 +35,7 @@ it('keeps the Linux set as the .deb has it', function () {
     [$names] = (new ExtensionSet($this->sources, 'linux'))->resolve(['appkit'], false, $this->report);
 
     expect($names)->toBe(['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'epoll', 'multicurl', 'sockets', 'curl'])
-        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.11.0 builds on darwin only');
+        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.12.0 builds on darwin only');
 });
 
 it('points iconv, bz2 and ldap at the directories it is given, and uses plain flags without them', function () {
@@ -56,8 +56,8 @@ it('leaves GTK and Qt out of a macOS build and says why', function () {
 });
 
 it('refuses a php-src extension a macOS build has no library for', function () {
-    (new ExtensionSet($this->sources, 'darwin', $this->dirs))->resolve(['intl'], false, $this->report);
-})->throws(RuntimeException::class, 'intl ships with php-src, but a macOS build has no library for it');
+    (new ExtensionSet($this->sources, 'darwin', $this->dirs))->resolve(['gmp'], false, $this->report);
+})->throws(RuntimeException::class, 'gmp ships with php-src, but a macOS build has no library for it');
 
 it('compiles thread safe when asked', function () {
     [, $args] = (new ExtensionSet($this->sources, 'darwin', $this->dirs))->resolve([], true, $this->report);

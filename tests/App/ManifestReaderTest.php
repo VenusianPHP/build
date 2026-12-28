@@ -65,7 +65,7 @@ it('tells an app without app.id to add the key', function () {
     file_put_contents($this->root.'/config/app.php', "<?php\n\nreturn ['name' => env('APP_NAME', 'Star Gazer')];\n");
 
     (new ManifestReader($this->root))->read();
-})->throws(RuntimeException::class, "config/app.php has no app.id; add 'id' => env('APP_ID', 'com.venusian.app') under name (framework 0.11 ships it).");
+})->throws(RuntimeException::class, "config/app.php has no app.id; add 'id' => env('APP_ID', 'com.venusian.app') under name (framework 0.12 ships it).");
 
 it('carries the app\'s .env, build.env over it, without env_except keys, and APP_ID always', function () {
     file_put_contents($this->root.'/.env', "APP_NAME=Stargazer\nTOOLKIT_BRIDGE=gtk\nNASA_API_KEY=abc\n# comment\nDB_PASSWORD=\"hunter 2\"\n");

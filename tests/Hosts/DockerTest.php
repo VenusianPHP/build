@@ -91,3 +91,28 @@ it('pushes a tar into a volume, runs in it, and fetches a file out', function ()
     unlink($tar);
     unlink($to);
 });
+
+it('reads the platforms a context runs from BuildKit, its own and those its host emulates', function () {
+    $this->answers = ["Name:          gamingpc\nDriver:        docker\n\nNodes:\nName:             gamingpc\nStatus:           running\nPlatforms:        linux/amd64*, linux/386, linux/arm64, linux/arm/v7\n", "armv7l\n"];
+
+    expect($this->docker->platforms('gamingpc'))->toBe(['linux/amd64', 'linux/386', 'linux/arm64', 'linux/arm/v7'])
+        ->and($this->commands[0][0])->toBe(['docker', '--context', 'gamingpc', 'buildx', 'inspect', 'gamingpc'])
+        ->and($this->docker->arch('panel'))->toBe('armhf');
+});
+
+it('pulls, builds and runs that platform\'s images when bound to one', function () {
+    $dir = sys_get_temp_dir().'/venusian-dockerfile-'.bin2hex(random_bytes(4));
+    mkdir($dir);
+    file_put_contents($dir.'/Dockerfile', 'FROM ubuntu:24.04');
+    $arm = $this->docker->forPlatform('linux/arm/v7');
+
+    $arm->pull('gamingpc', 'img');
+    $arm->buildImage('gamingpc', 'img', $dir);
+    $arm->run('gamingpc', 'img', 'vol', ['sh', 'recipe.sh']);
+
+    expect($this->commands[0][0])->toBe(['docker', '--context', 'gamingpc', 'pull', '--platform', 'linux/arm/v7', '--quiet', 'img'])
+        ->and($this->commands[1][0])->toBe(['docker', '--context', 'gamingpc', 'build', '--platform', 'linux/arm/v7', '-t', 'img', '-'])
+        ->and($this->commands[2][0])->toBe(['docker', '--context', 'gamingpc', 'run', '--platform', 'linux/arm/v7', '--rm', '-v', 'vol:/work', '-w', '/work', 'img', 'sh', 'recipe.sh']);
+    unlink($dir.'/Dockerfile');
+    rmdir($dir);
+});

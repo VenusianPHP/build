@@ -20,7 +20,7 @@ final class BuildJson
 
     public const SCHEMA = 'https://raw.githubusercontent.com/VenusianPHP/build/main/schema/build.schema.json';
 
-    public const TARGETS = ['macos-arm64', 'linux-arm64', 'linux-x86_64'];
+    public const TARGETS = ['macos-arm64', 'linux-arm64', 'linux-x86_64', 'linux-armhf'];
 
     public const DEFAULTS = [
         'entry' => null,         // required: the command the packaged app runs, a script at the app root and its arguments

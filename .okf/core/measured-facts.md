@@ -115,6 +115,41 @@ Facts 11 to 21, from the distribution design (2026-10-08 and 2026-10-09).[^dist]
     Shipped under slice 6 (`c2e8beb`, 2026-10-10): phar 26.2 MB (was 46 MB), `.dmg` 13 MB
     (was 30.1 MB), `.app` 48 MB, `.deb` 6.6 MB (was 17.1 MB); the scan over the stage takes
     16.9 s on the M1 Pro and names 31 extensions vendor code calls that the set leaves out.
+26. **linux-armhf under emulation** (Ryzen gaming PC, Ubuntu 24.04, docker 29.7.2, qemu-user-static 8.2.2
+    in `binfmt_misc`, 2026-12-15): the first build of a skeleton app, image `ubuntu24.04-armhf-<hash>` from
+    `build-env/` included, took 15 minutes; the boot check ran under qemu. The binary is ARMv7, VFPv3 with
+    NEON, hard-float calls (`readelf -A`); the `.deb` is 6.1 MB and its Depends (libc6 2.38, libcurl4t64,
+    libonig5, libsqlite3-0, libssl3t64) were all present on Debian 13 armhf, which has 64-bit `time_t` as
+    Ubuntu 24.04 does. On a Luckfox Pico 86 Panel (RV1106G3, Cortex-A7 at 1.2 GHz, 236 MB) it reports
+    `PHP_INT_SIZE` 4; a warm start to exit takes 1.85 s and the process holds 14.8 MB resident.
+
+27. **A Topside 0.12 app on macOS** (M1 Pro, macOS 15.4.1, CLT SDK 15.4, 2026-12-27): Incompare, a
+    windowed app on AppKit with Raven, AVKit and Mindbrix, built as PHP 8.4.29 ZTS with ctype, filter,
+    mbstring, openssl, pdo, kqueue, multicurl, appkit, avkit, fileinfo, iconv, intl, mindbrix, pcntl,
+    pdo_sqlite, raven, tokenizer and curl, the six php-io-extensions from their `0.12.x-dev` branches.
+    The app's own code calls `IntlDateFormatter`, `NumberFormatter` and `Normalizer`, and the SDK has
+    libicucore's C headers only, so `libs.sh` builds ICU 79.1 static with its data linked in
+    (`libicudata.a` is 33.6 MB); intl is no longer refused on macOS. The binary is 66.7 MB, the phar
+    34.2 MB, the `.app` 98 MB and the `.dmg` 36.2 MB. The boot check passed on a bundle that could not
+    open a window: it bootstraps `bootstrap/app.php` and runs no entry, and Topside 0.12.0 and 0.12.1
+    compile Sharp views under `basePath('storage/cache/sharp')`, inside the phar, so the entry stopped
+    at `mkdir(): phar error`. With Topside compiling under `storagePath('cache/sharp')` the bundle
+    opens its 1200 by 828 window. Signed ad hoc; nothing was notarized in this run.
+
+28. **0.12 apps on other machines** (2026-12-28). Golden Gate (macOS 27.3.1, SDK 27.3, Homebrew PHP 8.4.29 ZTS,
+    cmake 4.5.2): the library set, ICU included, and Incompare built from clean copies; the binary's
+    minimum macOS is 14.0, the `.dmg` 36.1 MB, and the bundle opens its window there. linux-armhf on the
+    gamingpc context (x86_64, qemu): an app made by `venusian new` with Topside and ScrapyardIO (epoll,
+    multicurl, ftdi) built as a 6 MB `.deb`, the armhf image built from `build-env/` first since the
+    registry had none, and passed the boot check; it was not installed on a machine. linux-arm64 on the
+    jetson context: fnk0107 (blend2d, box2d, chardev, drm, evdev, glslang, gpiod, lvgl, miniaudio, posi,
+    vulkan) compiled and failed at the final link on two extension defects that only a compiled-in
+    build meets: ext-glslang chose its link libraries with a test that ext-blend2d's `-lstdc++` satisfied,
+    leaving SPIRV-Tools and the C++ runtime off after its static archive, and ext-lvgl added LVGL's own
+    sources to the module's object list only (371 undefined `lv_` references). With both `config.m4`
+    files fixed the same tree links into a 137 MB binary. A build takes extensions from Packagist, so
+    it meets those fixes once they are published. An app whose extension is not on Packagist
+    (ext-wad) stops at "is not on Packagist".
 
 [^spec]: design spec, section "Measured facts"
 [^dist]: distribution design, section "Measured facts the design rests on"

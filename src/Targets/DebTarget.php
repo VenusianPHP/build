@@ -13,12 +13,16 @@ use Venusian\Build\Phar\PharBuilder;
 use Venusian\Build\Sources\Sources;
 
 /**
- * linux-arm64 and linux-x86_64 as a .deb: PHP compiled in the Ubuntu 24.04
- * build image with the Venusian SAPI and the app's extensions compiled in,
- * linked to the distribution's libraries, packaged with generated Depends.
+ * linux-arm64, linux-x86_64 and linux-armhf as a .deb: PHP compiled in the
+ * Ubuntu 24.04 build image with the Venusian SAPI and the app's extensions
+ * compiled in, linked to the distribution's libraries, packaged with
+ * generated Depends.
  *
- * The compile runs on a docker context: the local engine when its CPU
- * matches, else the context the per-user config names for the target.
+ * The compile runs on a docker context: the local engine when it runs the
+ * target, else the context the per-user config names for the target. arm64
+ * and x86_64 run on a host of their CPU; armhf runs as linux/arm/v7, natively
+ * on a 32-bit ARM host or emulated on any host that runs that platform, so
+ * its image and volume carry the architecture beside the host's own.
  * Inputs go into the app's volume as one tar; the compiled runtime is
  * reused while the extension set is the same; the .deb comes back as a file.
  */
@@ -28,7 +32,7 @@ final class DebTarget implements Target
     public const IMAGE = 'ghcr.io/venusianphp/build-env:ubuntu24.04';
 
     /**
-     * @param  string  $arch  arm64 or x86_64
+     * @param  string  $arch  arm64, x86_64 or armhf
      * @param  array<string, string>  $hosts  target => docker context, from the per-user config
      */
     public function __construct(
@@ -60,7 +64,9 @@ final class DebTarget implements Target
 
         if ($named !== null) {
             try {
-                return "docker context {$named} is {$this->docker->arch($named)}, not {$this->arch}";
+                $reason = "docker context {$named} is {$this->docker->arch($named)}, not {$this->arch}";
+
+                return is_null($platform = $this->platform()) ? $reason : "{$reason}, and runs no {$platform} containers: register qemu-arm in binfmt_misc on its host";
             } catch (RuntimeException $e) {
                 return $e->getMessage();
             }
@@ -88,14 +94,16 @@ final class DebTarget implements Target
         [$names, $args, $packages] = (new ExtensionSet($this->sources, 'linux'))->resolve($manifest->extensions, $manifest->zts, $report, $manifest->uses);
         $php = $this->sources->phpSrc();
         $sapi = $this->sources->sapi();
-        $hash = sha1(implode("\n", [$this->image(), $php['version'], $sapi['version'], $manifest->zts ? 'zts' : 'nts', ...$args, ...array_map(fn (array $p): string => "{$p['name']}@{$p['version']}#{$p['reference']}", $packages)]));
+        $tuning = $this->tuning();
+        $hash = sha1(implode("\n", [$this->image(), $php['version'], $sapi['version'], $manifest->zts ? 'zts' : 'nts', ...($tuning === '' ? [] : [$tuning]), ...$args, ...array_map(fn (array $p): string => "{$p['name']}@{$p['version']}#{$p['reference']}", $packages)]));
 
         $report("Compiling PHP {$php['version']} ".($manifest->zts ? 'ZTS' : 'NTS')." with the Venusian SAPI {$sapi['version']} and ".implode(', ', $names));
         if ($packages !== []) {
             $report('From Packagist: '.implode(', ', array_map(fn (array $p): string => $p['name'].(str_starts_with($p['package'], 'php-io-extensions/') ? '' : " ({$p['package']})")." {$p['version']} (".substr($p['reference'], 0, 7).')', $packages)));
         }
 
-        $this->ensureImage($context, $report);
+        $docker = is_null($platform = $this->platform()) ? $this->docker : $this->docker->forPlatform($platform);
+        $this->ensureImage($docker, $context, $report);
 
         $files = new Filesystem;
         $stage = sys_get_temp_dir().'/venusian-deb-'.bin2hex(random_bytes(6));
@@ -113,6 +121,7 @@ final class DebTarget implements Target
             file_put_contents("{$stage}/in/php.version", $php['version']);
             file_put_contents("{$stage}/in/set.hash", $hash);
             file_put_contents("{$stage}/in/configure.args", implode("\n", $args)."\n");
+            file_put_contents("{$stage}/in/cflags", $tuning);
             file_put_contents("{$stage}/in/extensions.list", implode('', array_map(fn (array $p): string => "{$p['name']}\t{$p['build_path']}\n", $packages)));
             $apt = fn (string $key): array => array_values(array_unique(array_merge([], ...array_map(fn (array $p): array => $p[$key], $packages))));
             $build = $apt('apt_build');
@@ -122,25 +131,25 @@ final class DebTarget implements Target
 
             $tar = "{$stage}.tar";
             (new PharData($tar))->buildFromDirectory($stage);
-            $volume = 'venusian-build-'.$manifest->kebab();
+            $volume = 'venusian-build-'.$manifest->kebab().(is_null($platform) ? '' : "-{$this->arch}");
 
             // The previous build's inputs go first: tar only adds, and a dropped icon or desktop entry must not ride along.
-            $this->docker->run($context, $this->image(), $volume, ['rm', '-rf', 'in', 'out', 'pkg']);
-            $this->docker->push($context, $this->image(), $volume, $tar);
-            $report(trim($this->docker->run($context, $this->image(), $volume, ['sh', 'recipe.sh'])) ?: 'Compiled');
+            $docker->run($context, $this->image(), $volume, ['rm', '-rf', 'in', 'out', 'pkg']);
+            $docker->push($context, $this->image(), $volume, $tar);
+            $report(trim($docker->run($context, $this->image(), $volume, ['sh', 'recipe.sh'])) ?: 'Compiled');
             $report('Starting it once to check it boots');
             // The binary runs the <binary>.phar beside it, as installed, with assets/ beside both: all go to a scratch directory, never into out/, which package.sh ships.
             try {
-                $this->docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
+                $docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
             } catch (RuntimeException $e) {
                 throw new RuntimeException(BootCheck::failure($manifest->name, $e->getMessage()), 0, $e);
             }
             $deb = "out/{$manifest->kebab()}_{$manifest->version}_{$this->debianArch()}.deb";
             $report('Packaging '.basename($deb));
-            $this->docker->run($context, $this->image(), $volume, ['sh', 'package.sh']);
+            $docker->run($context, $this->image(), $volume, ['sh', 'package.sh']);
 
             $out = rtrim($output_dir, '/').'/'.basename($deb);
-            $this->docker->fetch($context, $this->image(), $volume, $deb, $out);
+            $docker->fetch($context, $this->image(), $volume, $deb, $out);
 
             return $out;
         } finally {
@@ -148,44 +157,71 @@ final class DebTarget implements Target
         }
     }
 
-    /** The build image's tag: IMAGE and the first 12 hex of the Dockerfile's sha1, as the build-env workflow tags it. */
+    /**
+     * The build image's tag: IMAGE and the first 12 hex of the Dockerfile's sha1, as the build-env workflow tags it.
+     * amd64 and arm64 share one multi-platform tag, each on a host of its CPU; armhf shares a host with one of
+     * them, where one tag would hold one platform's image, so its tag names it.
+     */
     public function image(): string
     {
-        return self::IMAGE.'-'.substr((string) sha1_file($this->env_dir.'/Dockerfile'), 0, 12);
+        return self::IMAGE.(is_null($this->platform()) ? '' : "-{$this->arch}").'-'.substr((string) sha1_file($this->env_dir.'/Dockerfile'), 0, 12);
     }
 
     /** Debian's name for the architecture. */
     private function debianArch(): string
     {
-        return $this->arch === 'arm64' ? 'arm64' : 'amd64';
+        return match ($this->arch) {
+            'arm64' => 'arm64',
+            'armhf' => 'armhf',
+            default => 'amd64',
+        };
     }
 
-    /** The context that builds this target: the named one when its CPU matches, else the current context (the local engine) when its CPU does. */
+    /** The docker platform the target runs as on any host, emulated where the host's CPU differs; null for a target built on a host of its own CPU. */
+    private function platform(): ?string
+    {
+        return $this->arch === 'armhf' ? 'linux/arm/v7' : null;
+    }
+
+    /**
+     * CFLAGS and CXXFLAGS for the compile; empty keeps the distribution's. armhf is tuned for the Cortex-A7,
+     * the core of the 32-bit boards still made (RV1106, H3, i.MX6ULL, STM32MP1), with NEON, and runs on any ARMv7-A that has it.
+     */
+    private function tuning(): string
+    {
+        return $this->arch === 'armhf' ? '-O2 -march=armv7-a -mtune=cortex-a7 -mfpu=neon -mfloat-abi=hard' : '';
+    }
+
+    /** The context that builds this target: the named one when it runs the target, else the current context (the local engine) when it does. */
     private function context(): ?string
     {
-        $named = $this->hosts[$this->name()] ?? null;
-
         try {
-            if ($named !== null) {
-                return $this->docker->arch($named) === $this->arch ? $named : null;
-            }
+            $context = $this->hosts[$this->name()] ?? $this->docker->current();
 
-            $local = $this->docker->current();
-
-            return $this->docker->arch($local) === $this->arch ? $local : null;
+            return $this->runs($context) ? $context : null;
         } catch (RuntimeException) {
             return null;
         }
     }
 
-    private function ensureImage(string $context, Closure $report): void
+    /** A context runs the target when its CPU is the target's, or when it runs the target's platform. */
+    private function runs(string $context): bool
     {
-        if ($this->docker->hasImage($context, $this->image()) || $this->docker->pull($context, $this->image())) {
+        if ($this->docker->arch($context) === $this->arch) {
+            return true;
+        }
+
+        return ! is_null($platform = $this->platform()) && in_array($platform, $this->docker->platforms($context), true);
+    }
+
+    private function ensureImage(Docker $docker, string $context, Closure $report): void
+    {
+        if ($docker->hasImage($context, $this->image()) || $docker->pull($context, $this->image())) {
             return;
         }
 
         $report('Building the build image from build-env/ (the registry has none); this happens once per host');
-        $this->docker->buildImage($context, $this->image(), $this->env_dir);
+        $docker->buildImage($context, $this->image(), $this->env_dir);
     }
 
     /** @return array{path: string, size: int}|null */

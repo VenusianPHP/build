@@ -38,12 +38,12 @@ final class ExtensionSet
     private const UNCOMPILED = ['dba', 'dl_test', 'enchant', 'odbc', 'opcache', 'pdo_dblib', 'pdo_firebird', 'pdo_odbc', 'snmp', 'zend_test'];
 
     /** php-src's own extensions a macOS build leaves out: neither the macOS SDK nor the static library set carries their library (fact 24). */
-    private const UNCOMPILED_DARWIN = ['gettext', 'gmp', 'intl', 'pdo_pgsql', 'pgsql', 'sodium', 'tidy', 'zip'];
+    private const UNCOMPILED_DARWIN = ['gettext', 'gmp', 'pdo_pgsql', 'pgsql', 'sodium', 'tidy', 'zip'];
 
     /** Always in PHP; never named to configure. */
     public const ALWAYS = ['core', 'date', 'hash', 'json', 'pcre', 'random', 'reflection', 'spl', 'standard'];
 
-    /** What the framework requires of every app, the OS's loop backend, and HTTP on the loop (multicurl, framework 0.11's async driver). Nothing else goes into every app: an app's own extensions come from its lock, build.json and the scan. */
+    /** What the framework requires of every app, the OS's loop backend, and HTTP on the loop (multicurl, the framework's async driver). Nothing else goes into every app: an app's own extensions come from its lock, build.json and the scan. */
     public const BASE = [
         'linux' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'epoll', 'multicurl'],
         'darwin' => ['ctype', 'filter', 'mbstring', 'openssl', 'pdo', 'kqueue', 'multicurl'],

@@ -11,7 +11,7 @@ use Venusian\Build\App\Manifest;
  */
 interface Target
 {
-    /** macos-arm64, linux-arm64 or linux-x86_64 */
+    /** macos-arm64, linux-arm64, linux-x86_64 or linux-armhf */
     public function name(): string;
 
     /** Whether the interview asks how to sign. */

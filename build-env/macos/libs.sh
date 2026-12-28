@@ -7,7 +7,8 @@
 # libxslt) is the system's on every Mac at the floor: this script writes pkg-config files for
 # those and builds none. Every other library is built static from a pinned, checksummed archive,
 # LDAP among them: the system's OpenLDAP 2.4.28 exports none of ldap_destroy and the sort, VLV
-# and password-policy control functions PHP 8.4's ldap calls. The Vulkan loader stays a dylib, with MoltenVK as its driver: the .app carries both in
+# and password-policy control functions PHP 8.4's ldap calls, and ICU: the SDK has libicucore's C headers only, and intl
+# is written against the C++ ones. The Vulkan loader stays a dylib, with MoltenVK as its driver: the .app carries both in
 # Contents/Frameworks. pkg-config and CMake see this prefix and the SDK only, never Homebrew.
 set -eu
 PREFIX=$1
@@ -95,6 +96,20 @@ build_oniguruma() {
     ./configure --prefix="$PREFIX" --disable-shared --enable-static
     make -j"$JOBS"
     make install
+}
+
+# ICU for intl, with its data linked into the library: the SDK's libicucore comes with the C headers only,
+# and intl is written against the C++ ones. Its tools are built to make the data and are not kept.
+build_icu() {
+    fetch https://github.com/unicode-org/icu/releases/download/release-79.1/icu4c-79.1-sources.tgz 06fa63ecb521048f8082f12ad988f6b678d90cbd88aafce24cbc94902b191d99 icu.tgz
+    tar -xzf icu.tgz
+    cd icu/source
+    ./configure --prefix="$PREFIX" --disable-shared --enable-static --with-data-packaging=static \
+        --disable-tests --disable-samples --disable-extras --disable-layoutex
+    make -j"$JOBS"
+    make install
+    rm -rf "$PREFIX/bin/icu-config" "$PREFIX/bin/derb" "$PREFIX/bin/genbrk" "$PREFIX/bin/gencfu" "$PREFIX/bin/gencnval" "$PREFIX/bin/gendict" \
+        "$PREFIX/bin/genrb" "$PREFIX/bin/icuexportdata" "$PREFIX/bin/icuinfo" "$PREFIX/bin/makeconv" "$PREFIX/bin/pkgdata" "$PREFIX/sbin" "$PREFIX/share/icu"
 }
 
 build_libjpeg() {
@@ -191,7 +206,7 @@ rm -rf "$PREFIX" "$WORK"
 mkdir -p "$PREFIX/lib/pkgconfig" "$WORK"
 cd "$WORK"
 sdk_pc
-for NAME in openssl openldap oniguruma libjpeg libpng libtiff glfw sdl3 libusb libftdi vulkan_headers vulkan_loader moltenvk; do
+for NAME in openssl openldap oniguruma icu libjpeg libpng libtiff glfw sdl3 libusb libftdi vulkan_headers vulkan_loader moltenvk; do
     step "$NAME"
 done
 
@@ -219,7 +234,7 @@ for PC in "$PREFIX"/lib/pkgconfig/*.pc; do
     fi
 done
 
-for MODULE in openssl ldap oniguruma libjpeg libpng libtiff-4 glfw3 sdl3 libusb-1.0 libftdi1 vulkan zlib libxml-2.0 sqlite3 libcurl libxslt libexslt libffi libedit; do
+for MODULE in openssl ldap oniguruma icu-uc icu-io icu-i18n libjpeg libpng libtiff-4 glfw3 sdl3 libusb-1.0 libftdi1 vulkan zlib libxml-2.0 sqlite3 libcurl libxslt libexslt libffi libedit; do
     pkg-config --exists "$MODULE" || { echo "libs.sh: pkg-config cannot find $MODULE in $PREFIX" >&2; exit 1; }
 done
 

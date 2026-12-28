@@ -154,6 +154,7 @@ class BuildCommand extends Command
             ),
             new DebTarget('x86_64', $sources, $docker, $config->hosts()),
             new DebTarget('arm64', $sources, $docker, $config->hosts()),
+            new DebTarget('armhf', $sources, $docker, $config->hosts()),
         ]);
     }
 

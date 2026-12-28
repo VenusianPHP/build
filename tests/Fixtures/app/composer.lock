@@ -1,7 +1,7 @@
 {
     "_readme": [], "content-hash": "fixture",
     "packages": [
-        {"name": "jovian/venusian-appkit", "version": "0.11.0", "require": {"php": "^8.4", "ext-appkit": "*"}},
+        {"name": "jovian/topside-appkit", "version": "0.12.0", "require": {"php": "^8.4", "ext-appkit": "*"}},
         {"name": "venusian/framework", "version": "0.11.2", "require": {"ext-mbstring": "*", "ext-ctype": "*"}}
     ],
     "packages-dev": [], "aliases": [], "minimum-stability": "stable", "stability-flags": [],

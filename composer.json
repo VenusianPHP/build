@@ -3,7 +3,7 @@
     "description": "Compiles a Venusian app into a native executable. Installed by venusian install:sdk.",
     "type": "venusian-tool",
     "keywords": ["venusian", "build", "installer", "macos", "deb"],
-    "version": "0.11.0",
+    "version": "0.12.0",
     "license": "MIT",
     "authors": [{"name": "Angel Gonzalez"}],
     "require": {
@@ -19,7 +19,7 @@
     },
     "require-dev": {
         "mockery/mockery": "^1.6",
-        "pestphp/pest": "^4"
+        "pestphp/pest": "^5"
     },
     "autoload": {"psr-4": {"Venusian\\Build\\": "src/"}},
     "autoload-dev": {"psr-4": {"Venusian\\Build\\Tests\\": "tests/"}},

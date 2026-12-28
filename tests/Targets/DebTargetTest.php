@@ -104,7 +104,7 @@ it('builds the image locally when the registry has none, pushes everything, comp
         ->and($this->lines)->toContain('Starting it once to check it boots')
         ->and($this->lines)->toContain('Building linux-x86_64 on docker context gamingpc')
         ->and($this->lines)->toContain('Compiling PHP 8.4.26 NTS with the Venusian SAPI v0.11.1 and ctype, filter, mbstring, openssl, pdo, epoll, multicurl, gtk, dom, sockets, curl, libxml')
-        ->and($this->lines)->toContain('From Packagist: epoll v0.11.0 (ref-epo), multicurl v0.11.0 (ref-mul), gtk v0.11.0 (ref-gtk)');
+        ->and($this->lines)->toContain('From Packagist: epoll v0.12.0 (ref-epo), multicurl v0.12.0 (ref-mul), gtk v0.12.0 (ref-gtk)');
 });
 
 it('hashes the set from the PHP version, SAPI tag, thread safety, flags and extension versions, the same twice', function () {
@@ -185,8 +185,8 @@ it('leaves out extensions whose php-ext metadata excludes Linux, and says so', f
     expect(file_get_contents($this->root.'/pushed-1/in/extensions.list'))->toBe("epoll\t.\nmulticurl\text\ngtk\t.\n")
         ->and(file_get_contents($this->root.'/pushed-1/in/configure.args'))->not->toContain('appkit')
         ->and(is_file($this->root.'/pushed-1/in/ext/appkit.zip'))->toBeFalse()
-        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.11.0 builds on darwin only')
-        ->and($this->lines)->toContain('Leaving out kqueue: php-io-extensions/kqueue v0.11.0 does not build on linux');
+        ->and($this->lines)->toContain('Leaving out appkit: php-io-extensions/appkit v0.12.0 builds on darwin only')
+        ->and($this->lines)->toContain('Leaving out kqueue: php-io-extensions/kqueue v0.12.0 does not build on linux');
 });
 
 it('clears the previous inputs in the volume before pushing, so a dropped icon does not ride along', function () {
@@ -266,4 +266,31 @@ it('ships the assets beside the phar in the package and in the boot check', func
     ($this->target)('x86_64', ['linux-x86_64' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report);
 
     expect(file_get_contents($this->root.'/pushed-1/in/deb/assets/icons/star.png'))->toBe('PNG');
+});
+
+it('builds linux-armhf as linux/arm/v7 on a host that runs that platform, and says why not on one that does not', function () {
+    expect(($this->target)('armhf', ['linux-armhf' => 'gamingpc'])->available())->toBeTrue()
+        ->and(($this->target)('armhf', [])->available())->toBeFalse()
+        ->and(($this->target)('armhf', [])->unavailableReason())->toBe('no docker host for linux-armhf: name a context under hosts in ~/.venusian/build/config.json, or run on an armhf machine with docker')
+        ->and(($this->target)('armhf', ['linux-armhf' => 'jetson'])->unavailableReason())->toBe('docker context jetson is arm64, not armhf, and runs no linux/arm/v7 containers: register qemu-arm in binfmt_misc on its host');
+});
+
+it('compiles linux-armhf tuned for the Cortex-A7 in an image and a volume of its own, beside the host\'s own target', function () {
+    ($this->target)('x86_64', ['linux-x86_64' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report);
+    $this->fake->commands = [];
+    $deb = ($this->target)('armhf', ['linux-armhf' => 'gamingpc'])->build($this->root.'/app.phar', $this->manifest, $this->root.'/build', $this->report);
+
+    $image = DebTarget::IMAGE.'-armhf-'.substr(sha1('FROM ubuntu:24.04'), 0, 12);
+    $builds = array_values(array_filter($this->fake->commands, fn (array $c): bool => $c[3] === 'build'));
+    $runs = array_values(array_filter($this->fake->commands, fn (array $c): bool => $c[3] === 'run'));
+    expect($deb)->toBe($this->root.'/build/star-gazer_1.2.0_armhf.deb')
+        ->and($builds[0])->toBe(['docker', '--context', 'gamingpc', 'build', '--platform', 'linux/arm/v7', '-t', $image, '-'])
+        ->and($runs[0])->toBe(['docker', '--context', 'gamingpc', 'run', '--platform', 'linux/arm/v7', '--rm', '-v', 'venusian-build-star-gazer-armhf:/work', '-w', '/work', $image, 'rm', '-rf', 'in', 'out', 'pkg'])
+        ->and(array_filter($runs, fn (array $c): bool => array_slice($c, 4, 2) !== ['--platform', 'linux/arm/v7']))->toBe([])
+        ->and(file_get_contents($this->root.'/pushed-2/in/cflags'))->toBe('-O2 -march=armv7-a -mtune=cortex-a7 -mfpu=neon -mfloat-abi=hard')
+        ->and(file_get_contents($this->root.'/pushed-1/in/cflags'))->toBe('')
+        ->and(file_get_contents($this->root.'/pushed-2/in/deb/arch'))->toBe('armhf')
+        ->and(file_get_contents($this->root.'/pushed-2/in/deb/control'))->toContain("\nArchitecture: armhf\n")
+        ->and(file_get_contents($this->root.'/pushed-2/in/set.hash'))->not->toBe(file_get_contents($this->root.'/pushed-1/in/set.hash'))
+        ->and($this->lines)->toContain('Building linux-armhf on docker context gamingpc');
 });

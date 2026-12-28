@@ -35,7 +35,7 @@ beforeEach(function () {
     $files->mirror(__DIR__.'/../Fixtures/app', $this->root.'/app');
     // The fixture lock names packages composer would fetch; this copy resolves venusian/framework to a stub path package, so the stage installs offline.
     mkdir($this->root.'/framework-stub');
-    file_put_contents($this->root.'/framework-stub/composer.json', json_encode(['name' => 'venusian/framework', 'version' => '0.11.2']));
+    file_put_contents($this->root.'/framework-stub/composer.json', json_encode(['name' => 'venusian/framework', 'version' => '0.12.2']));
     $manifest = ['name' => 'venusian-tests/build-fixture', 'type' => 'project', 'require' => ['php' => '^8.4', 'venusian/framework' => '*'], 'autoload' => ['psr-4' => ['App\\' => 'app/']]];
     $manifest['repositories'] = ['stub' => ['type' => 'path', 'url' => $this->root.'/framework-stub']];
     file_put_contents($this->root.'/app/composer.json', json_encode($manifest));
@@ -123,7 +123,7 @@ it('builds a .deb on a Linux host and asks no signing question', function () {
     expect($tester->execute(['--dir' => $this->root.'/app']))->toBe(0, $tester->getDisplay())
         ->and(file_get_contents($this->root.'/app/build/star-gazer_2.0.0_amd64.deb'))->toBe('DEBFILE')
         ->and($tester->getDisplay())->toContain('star-gazer_2.0.0_amd64.deb')
-        ->and($tester->getDisplay())->toContain('Leaving out appkit: php-io-extensions/appkit v0.11.0 builds on darwin only')
+        ->and($tester->getDisplay())->toContain('Leaving out appkit: php-io-extensions/appkit v0.12.0 builds on darwin only')
         ->and($tester->getDisplay())->not->toContain('Signing');
 });
 
@@ -149,7 +149,7 @@ it('refuses a target it does not know', function () {
     $tester = new CommandTester(($this->command)());
 
     expect($tester->execute(['--dir' => $this->root.'/app'], ['interactive' => false]))->toBe(1)
-        ->and($tester->getDisplay())->toContain('build.json targets: windows-x86_64 is not one of macos-arm64, linux-arm64, linux-x86_64');
+        ->and($tester->getDisplay())->toContain('build.json targets: windows-x86_64 is not one of macos-arm64, linux-arm64, linux-x86_64, linux-armhf');
 });
 
 it('refuses a machine it has no target for', function () {

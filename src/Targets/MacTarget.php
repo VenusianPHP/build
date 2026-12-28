@@ -65,7 +65,7 @@ final class MacTarget implements Target
     {
         $toolkits = array_values(array_intersect(['gtk', 'qt'], $manifest->extensions));
         if ($toolkits !== [] && ! in_array('appkit', $manifest->extensions, true)) {
-            throw new RuntimeException("macos-arm64 ships AppKit apps: {$manifest->name} requires ".implode(' and ', $toolkits).' but not appkit; require jovian/venusian-appkit (GTK and Qt run on a Mac from source for testing).');
+            throw new RuntimeException("macos-arm64 ships AppKit apps: {$manifest->name} requires ".implode(' and ', $toolkits).' but not appkit; require jovian/topside-appkit (GTK and Qt run on a Mac from source for testing).');
         }
 
         $signing = $this->config->macos();

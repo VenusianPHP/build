@@ -12,14 +12,29 @@ use Throwable;
  * remote engine over ssh. A build host needs docker and nothing else; inputs
  * travel as a tar into a named volume, outputs come back one file at a time,
  * so a Mac drives an amd64 host and an arm64 host the same way.
+ *
+ * Bound to a platform (forPlatform), every image it pulls, builds and runs is
+ * that platform's, which a host runs under emulation when its CPU differs.
  */
 final class Docker
 {
     /** @var array<string, string> context => architecture, asked once per context */
     private array $arches = [];
 
-    /** @param  Closure(list<string>, ?string): string  $run  runs a command with an optional file on stdin, returns stdout, throws on failure */
-    public function __construct(private readonly Closure $run) {}
+    /**
+     * @param  Closure(list<string>, ?string): string  $run  runs a command with an optional file on stdin, returns stdout, throws on failure
+     * @param  string|null  $platform  linux/arm/v7 and the like; null is the host's own
+     */
+    public function __construct(
+        private readonly Closure $run,
+        private readonly ?string $platform = null,
+    ) {}
+
+    /** The same CLI with every pull, build and run on that platform. */
+    public function forPlatform(string $platform): self
+    {
+        return new self($this->run, $platform);
+    }
 
     /** The current context: the local engine docker talks to without --context (desktop-linux under Docker Desktop, default elsewhere). */
     public function current(): string
@@ -47,8 +62,30 @@ final class Docker
         return match ($machine) {
             'aarch64', 'arm64' => 'arm64',
             'x86_64', 'amd64' => 'x86_64',
+            'armv7l', 'armhf' => 'armhf',
             default => $machine,
         };
+    }
+
+    /**
+     * The platforms a context's engine runs containers of: its own, and those
+     * its host emulates (qemu registered in binfmt_misc), as BuildKit lists them.
+     *
+     * @return list<string>
+     */
+    public function platforms(string $context): array
+    {
+        try {
+            $inspect = ($this->run)(['docker', '--context', $context, 'buildx', 'inspect', $context], null);
+        } catch (Throwable $e) {
+            throw new RuntimeException("docker context {$context} does not answer: {$e->getMessage()}");
+        }
+
+        if (preg_match('/^Platforms:\s*(.+)$/m', $inspect, $line) !== 1) {
+            return [];
+        }
+
+        return array_map(fn (string $platform): string => rtrim(trim($platform), '*'), explode(',', $line[1]));
     }
 
     public function hasImage(string $context, string $image): bool
@@ -65,7 +102,7 @@ final class Docker
     public function pull(string $context, string $image): bool
     {
         try {
-            ($this->run)(['docker', '--context', $context, 'pull', '--quiet', $image], null);
+            ($this->run)(['docker', '--context', $context, 'pull', ...$this->platformFlag(), '--quiet', $image], null);
 
             return true;
         } catch (Throwable) {
@@ -80,7 +117,7 @@ final class Docker
         (new PharData($tar))->buildFromDirectory($dockerfile_dir);
 
         try {
-            ($this->run)(['docker', '--context', $context, 'build', '-t', $image, '-'], $tar);
+            ($this->run)(['docker', '--context', $context, 'build', ...$this->platformFlag(), '-t', $image, '-'], $tar);
         } finally {
             unlink($tar);
         }
@@ -88,18 +125,24 @@ final class Docker
 
     public function push(string $context, string $image, string $volume, string $tar): void
     {
-        ($this->run)(['docker', '--context', $context, 'run', '--rm', '-i', '-v', "{$volume}:/work", '-w', '/work', $image, 'tar', '-xf', '-'], $tar);
+        ($this->run)(['docker', '--context', $context, 'run', ...$this->platformFlag(), '--rm', '-i', '-v', "{$volume}:/work", '-w', '/work', $image, 'tar', '-xf', '-'], $tar);
     }
 
     /** @param  list<string>  $args */
     public function run(string $context, string $image, string $volume, array $args): string
     {
-        return ($this->run)(['docker', '--context', $context, 'run', '--rm', '-v', "{$volume}:/work", '-w', '/work', $image, ...$args], null);
+        return ($this->run)(['docker', '--context', $context, 'run', ...$this->platformFlag(), '--rm', '-v', "{$volume}:/work", '-w', '/work', $image, ...$args], null);
     }
 
     public function fetch(string $context, string $image, string $volume, string $file, string $to): void
     {
-        file_put_contents($to, ($this->run)(['docker', '--context', $context, 'run', '--rm', '-v', "{$volume}:/work", '-w', '/work', $image, 'cat', $file], null));
+        file_put_contents($to, ($this->run)(['docker', '--context', $context, 'run', ...$this->platformFlag(), '--rm', '-v', "{$volume}:/work", '-w', '/work', $image, 'cat', $file], null));
+    }
+
+    /** @return list<string> */
+    private function platformFlag(): array
+    {
+        return is_null($this->platform) ? [] : ['--platform', $this->platform];
     }
 
     /** The real runner: symfony/process, no time limit (a first compile takes minutes), stdin from a file. */

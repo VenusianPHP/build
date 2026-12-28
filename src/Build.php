@@ -32,7 +32,7 @@ final class Build
         $this->targets = array_combine(array_map(fn (Target $target): string => $target->name(), $targets), $targets);
     }
 
-    /** macos-arm64, linux-arm64, linux-x86_64; other machines name themselves the same way and have no target. */
+    /** macos-arm64, linux-arm64, linux-x86_64, linux-armhf; other machines name themselves the same way and have no target. */
     public static function hostName(string $os_family = PHP_OS_FAMILY, ?string $machine = null): string
     {
         $os = match ($os_family) {
@@ -43,6 +43,7 @@ final class Build
         $arch = match ($machine = strtolower($machine ?? php_uname('m'))) {
             'arm64', 'aarch64' => 'arm64',
             'x86_64', 'amd64' => 'x86_64',
+            'armv7l', 'armhf' => 'armhf',
             default => $machine,
         };
 

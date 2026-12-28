@@ -2,7 +2,8 @@
 # Compiles PHP with the Venusian SAPI and the app's extensions, once per set.
 # Inputs in /work/in: php-src.tar.xz, sapi.tar.gz, ext/<name>.zip, set.hash,
 # php.version, configure.args (one per line), extensions.list (name<TAB>build path),
-# apt.build (one package per line).
+# apt.build (one package per line), cflags (the target's tuning; empty keeps the
+# distribution's flags).
 # Output: /work/out/venusian. A build dir whose set.hash matches is reused; a new
 # set replaces the old one, so an app's volume holds one compiled tree.
 # Failures print the log's tail on stderr, which docker hands back as the error.
@@ -37,6 +38,11 @@ while IFS="$(printf '\t')" read -r NAME SUBDIR; do
     rm -rf "php-src/ext/$NAME"
     cp -R "$TOP/$SUBDIR" "php-src/ext/$NAME"
 done < /work/in/extensions.list
+
+TUNING=$(cat /work/in/cflags)
+if [ -n "$TUNING" ]; then
+    export CFLAGS="$TUNING" CXXFLAGS="$TUNING"
+fi
 
 cd php-src
 ./buildconf --force > ../buildconf.log 2>&1 || { tail -20 ../buildconf.log >&2; exit 1; }

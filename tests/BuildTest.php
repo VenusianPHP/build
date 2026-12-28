@@ -86,7 +86,8 @@ it('throws on a target name it does not know', function () {
 it('names this machine from its OS family and CPU', function () {
     expect(Build::hostName('Darwin', 'arm64'))->toBe('macos-arm64')
         ->and(Build::hostName('Linux', 'aarch64'))->toBe('linux-arm64')
-        ->and(Build::hostName('Linux', 'x86_64'))->toBe('linux-x86_64');
+        ->and(Build::hostName('Linux', 'x86_64'))->toBe('linux-x86_64')
+        ->and(Build::hostName('Linux', 'armv7l'))->toBe('linux-armhf');
 });
 
 it('adds the extensions the app\'s own code calls, says why, and builds with them', function () {
@@ -100,7 +101,7 @@ it('adds the extensions the app\'s own code calls, says why, and builds with the
 });
 
 it('fails on an app-code hit the target cannot build, after saying where it came from', function () {
-    file_put_contents($this->root.'/app/app/Money.php', '<?php namespace App; final class Money { public function x() { return new \NumberFormatter("en", 1); } }');
+    file_put_contents($this->root.'/app/app/Money.php', '<?php namespace App; final class Money { public function x() { return gmp_add("1", "2"); } }');
     $target = new class('macos-arm64', true) extends RecordingTarget {
         public string $cache = '';
 
@@ -114,6 +115,6 @@ it('fails on an app-code hit the target cannot build, after saying where it came
     $target->cache = $this->root.'/cache';
 
     expect(fn () => (new Build($this->phars, [$target], 'macos-arm64'))->run($this->root.'/app', ($this->manifest)([]), $this->report))
-        ->toThrow(RuntimeException::class, 'intl ships with php-src, but a macOS build has no library for it');
-    expect($this->lines)->toContain('Adding intl: app/Money.php uses NumberFormatter');
+        ->toThrow(RuntimeException::class, 'gmp ships with php-src, but a macOS build has no library for it');
+    expect($this->lines)->toContain('Adding gmp: app/Money.php uses gmp_add()');
 });

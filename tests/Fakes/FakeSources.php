@@ -5,9 +5,9 @@ namespace Venusian\Build\Tests\Fakes;
 use Venusian\Build\Sources\Sources;
 
 /**
- * Sources over a fake Packagist: every php-io-extensions name has one v0.11.0
+ * Sources over a fake Packagist: every php-io-extensions name has one v0.12.0
  * release at ref-<name> with php-ext metadata (multicurl builds from ext/, appkit
- * is darwin only, kqueue excludes linux) and no 0.11.x-dev branch; gtk, multicurl
+ * is darwin only, kqueue excludes linux) and no 0.12.x-dev branch; gtk, multicurl
  * and qt declare apt packages; downloads write "A:<url>".
  */
 final class FakeSources
@@ -37,7 +37,7 @@ final class FakeSources
         ][$name] ?? null;
 
         return json_encode(['packages' => ["php-io-extensions/{$name}" => [[
-            'version' => 'v0.11.0',
+            'version' => 'v0.12.0',
             'dist' => ['url' => "https://x/{$name}.zip", 'reference' => "ref-{$name}"],
             'php-ext' => [
                 'build-path' => $name === 'multicurl' ? 'ext' : null,

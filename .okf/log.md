@@ -45,3 +45,21 @@
 * **Base set**: rasterize leaves the base set, which is now what every app needs and nothing more: the framework's extensions, the OS's loop backend and multicurl. Nothing in framework 0.11 or topside calls rasterize; an app that does gets it from its lock, `build.json` `extensions` or the scan. [Build pipeline](core/build-pipeline.md) targets and step 7.
 
 * **Tests in CI**: `.github/workflows/tests.yml` runs the suite on PHP 8.4 and 8.5, as the installer's does. `Sources` takes the PHP minor whose newest release it compiles (the running PHP's by default), so the fakes name the 8.4 their php.net serves and the suite passes under PHP 8.5 too.
+
+## 2026-12-15
+
+* **linux-armhf**: `DebTarget` builds 32-bit ARM as `linux/arm/v7`, on a 32-bit ARM host or emulated on any host whose `docker buildx inspect` lists that platform (`Docker::platforms`). `Docker::forPlatform` adds `--platform` to every pull, build and run. The armhf image is `ubuntu24.04-armhf-<hash>` and its volume `venusian-build-<kebab>-armhf`, since it shares a host with that host's own target; the build-env workflow publishes the tag. The compile is tuned for the Cortex-A7 with NEON (`in/cflags`, exported by `recipe.sh`). `Build::hostName` names an `armv7l` machine `linux-armhf`. [Build pipeline](core/build-pipeline.md) targets, steps 7 and 8; [Measured facts](core/measured-facts.md) fact 26.
+
+## 2026-12-27
+
+* **0.12.0**: extensions come from the 0.12 line. The SAPI tag and the line are the `Sources\Pin` enum (`Pin::SAPI` `v0.11.1`, `Pin::LINE` `0.12`), in place of two constants on `Sources`. The AppKit adapter is named `jovian/topside-appkit` in the macOS refusal and the README. [Package](orientation/package.md), [Build pipeline](core/build-pipeline.md)
+
+* **intl on macOS**: `libs.sh` builds ICU 79.1 static, its data linked in, and intl leaves the list a macOS build refuses. Measured fact 27 records the Incompare build that needed it, and the Topside 0.12 Sharp cache path that stopped the packaged app. [Measured facts](core/measured-facts.md)
+
+* **Tests in CI**: `tests.yml` runs on branch pushes, pull requests and manual runs, on PHP 8.4, 8.5 and 8.6; a tag push starts nothing, a push to `main` reuses the default branch's successful run of the same commit, and a newer push to the same ref cancels the run before it.
+
+## 2026-12-28
+
+* **Tests on Pest 5**: Pest 4 does not install under PHP 8.6; a fresh resolve under 8.4, 8.5 and 8.6 gives Pest 5.5.0 and the suite passes on each.
+
+* **Measured**: fact 28, a Golden Gate build, a 32-bit `.deb` of a Topside and ScrapyardIO app, and the two extension defects a compiled-in build of fnk0107 met. [Measured facts](core/measured-facts.md)

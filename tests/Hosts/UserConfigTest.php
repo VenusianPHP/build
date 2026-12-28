@@ -27,7 +27,7 @@ it('refuses a host for a target it does not know', function () {
     file_put_contents($this->home.'/.venusian/build/config.json', '{"hosts": {"linux-riscv64": "cm4"}}');
 
     (new UserConfig($this->home))->hosts();
-})->throws(RuntimeException::class, 'config.json hosts: linux-riscv64 is not one of macos-arm64, linux-arm64, linux-x86_64');
+})->throws(RuntimeException::class, 'config.json hosts: linux-riscv64 is not one of macos-arm64, linux-arm64, linux-x86_64, linux-armhf');
 
 it('signs ad hoc until the machine says otherwise', function () {
     $config = new UserConfig($this->home);

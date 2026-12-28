@@ -14,7 +14,7 @@ it('builds on the Ubuntu 24.04 floor', function () {
         ->and(file_get_contents(__DIR__.'/../build-env/Dockerfile'))->toContain("\nFROM ubuntu:24.04\n");
 });
 
-it('has a workflow that parses and pushes both architectures', function () {
+it('has a workflow that parses and pushes amd64 and arm64 under one tag and armhf under its own', function () {
     $yaml = file_get_contents(__DIR__.'/../.github/workflows/build-env.yml');
     $parsed = function_exists('yaml_parse') ? yaml_parse($yaml) : null;
     if ($parsed === null) {
@@ -23,7 +23,9 @@ it('has a workflow that parses and pushes both architectures', function () {
         expect(trim($process->getOutput()))->toBe('ok', $process->getErrorOutput());
     }
     expect($yaml)->toContain('platforms: linux/amd64,linux/arm64')
-        ->and($yaml)->toContain('ghcr.io/venusianphp/build-env:ubuntu24.04');
+        ->and($yaml)->toContain('ghcr.io/venusianphp/build-env:ubuntu24.04')
+        ->and($yaml)->toContain('platforms: linux/arm/v7')
+        ->and($yaml)->toContain('ghcr.io/venusianphp/build-env:ubuntu24.04-armhf-${{ steps.tag.outputs.hash }}');
 });
 
 it('chains no commands with && where set -e would let a failure through', function () {

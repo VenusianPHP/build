@@ -8,18 +8,19 @@ Everywhere:
 
 - [Composer](https://getcomposer.org/download/) on your `PATH`
 - The [Venusian installer](https://github.com/VenusianPHP/installer)
-- The app's `config/app.php` has `'id' => env('APP_ID', 'com.venusian.app')` under `name` (framework 0.11 skeletons ship it)
+- The app's `config/app.php` has `'id' => env('APP_ID', 'com.venusian.app')` under `name` (framework 0.12 skeletons ship it)
 - A `build.json` at the app root that names its `entry`: the command the packaged app runs
 
 macOS targets, built on an Apple Silicon Mac:
 
 - The Xcode command line tools (`xcode-select --install`): clang, `codesign`, `hdiutil`, `notarytool`
 - `cmake`, `autoconf` and `pkg-config` (`brew install cmake autoconf pkg-config`): build tools only; nothing from Homebrew ships in an app
-- A macOS app's toolkit is AppKit (`jovian/venusian-appkit`). GTK and Qt run on a Mac from source for testing; a macOS build leaves them out, and refuses an app that has no AppKit
+- A macOS app's toolkit is AppKit (`jovian/topside-appkit`). GTK and Qt run on a Mac from source for testing; a macOS build leaves them out, and refuses an app that has no AppKit
 
 Linux targets, built from any machine:
 
 - Docker on a machine of the target's CPU: the one you run `venusian build` on, or another reached through a [docker context](https://docs.docker.com/engine/manage-resources/contexts/) over ssh. A Mac with Docker Desktop builds `linux-arm64` in its VM
+- `linux-armhf` (32-bit ARM, `linux/arm/v7`) builds on a 32-bit ARM machine, or emulated on any host whose kernel runs ARM binaries through qemu (`apt install qemu-user-static` on Ubuntu or Debian registers it in `binfmt_misc` at boot); `docker buildx inspect <context>` lists `linux/arm/v7` on such a host
 - Nothing else: PHP, the SAPI and the extensions compile inside the build image
 
 ```bash
@@ -30,10 +31,10 @@ docker context create jetson --docker "host=ssh://angel@192.168.4.40"     # an a
 The context needs ssh key auth that works without a prompt (a key in the agent or the macOS keychain). Then name which context builds which target in `~/.venusian/build/config.json`, a file about your machines, never committed with an app:
 
 ```json
-{"hosts": {"linux-x86_64": "gamingpc", "linux-arm64": "jetson"}}
+{"hosts": {"linux-x86_64": "gamingpc", "linux-arm64": "jetson", "linux-armhf": "gamingpc"}}
 ```
 
-A target left out builds on the current docker context when its CPU matches.
+A target left out builds on the current docker context when its CPU matches, or for `linux-armhf` when it runs `linux/arm/v7`.
 
 ## Installation
 
@@ -109,7 +110,7 @@ At the app root, committed with the app. `entry` is required; every other key ha
 | `zts` | Thread-safe PHP (Linux and macOS). Left out, the runtime matches the PHP running the build: `zenusian build` (ZTS) builds ZTS, `venusian build` on an NTS PHP builds NTS. An extension that cannot build at that thread safety (parallel is ZTS only) stops the build by name |
 | `build` | Whole number, one more each release: the `.app`'s `CFBundleVersion` |
 | `permissions` | macOS: `camera`, `microphone`, `bluetooth`, each with the sentence macOS shows when it asks; the `.app` gets the usage string and the hardened-runtime device entitlement |
-| `targets` | From `macos-arm64`, `linux-arm64`, `linux-x86_64`; `[]` is the machine running the build |
+| `targets` | From `macos-arm64`, `linux-arm64`, `linux-x86_64`, `linux-armhf`; `[]` is the machine running the build |
 | `env`, `env_except` | Over the app's `.env` in the packaged app, and `.env` keys left out (`DB_PASSWORD`) |
 
 An app that ships several builds, one per platform or toolkit, keeps them out of `build.json`: its CI moves the composer file and env file each build uses to `composer.json` and `.env` at the app root, runs `composer install`, then runs `venusian build`.
@@ -128,16 +129,16 @@ When `build.json` and `app.id` disagree the build stops: `build.json names {id} 
 
 macOS (`macos-arm64`, on an Apple Silicon Mac):
 
-- The library set, once per set of pins: `build-env/macos/libs.sh` builds OpenSSL, OpenLDAP's client libraries, Oniguruma, libpng, libjpeg-turbo, libtiff, GLFW, SDL3, libusb and libftdi static, and the Vulkan loader with MoltenVK as dylibs, at the macOS 14 floor, into `~/.venusian/build/macos/prefix-14.0-<hash>`. Libraries the macOS SDK carries (zlib, libxml2, sqlite3, curl, iconv, bzip2, libffi, libedit, libxslt) are the system's; the system's LDAP is too old for PHP 8.4's ldap, so OpenLDAP is built.
-- `build-env/macos/recipe.sh` compiles php-src (the newest release of the PHP running the build's minor, 8.4.x for PHP 8.4) with the Venusian SAPI and the extensions compiled in (ctype, filter, mbstring, openssl, pdo, kqueue, multicurl and what they need, plus the app's) for macOS 14, and refuses a binary that links anything but the OS and the bundle's Frameworks. The binary is kept per app under `~/.venusian/build/macos/runtimes/<kebab>/<set hash>/` while the set stays the same. gettext, gmp, intl, pdo_pgsql, pgsql, sodium, tidy and zip have no library on macOS and stop the build by name.
+- The library set, once per set of pins: `build-env/macos/libs.sh` builds OpenSSL, OpenLDAP's client libraries, Oniguruma, ICU (for intl, its data linked in), libpng, libjpeg-turbo, libtiff, GLFW, SDL3, libusb and libftdi static, and the Vulkan loader with MoltenVK as dylibs, at the macOS 14 floor, into `~/.venusian/build/macos/prefix-14.0-<hash>`. Libraries the macOS SDK carries (zlib, libxml2, sqlite3, curl, iconv, bzip2, libffi, libedit, libxslt) are the system's; the system's LDAP is too old for PHP 8.4's ldap, so OpenLDAP is built.
+- `build-env/macos/recipe.sh` compiles php-src (the newest release of the PHP running the build's minor, 8.4.x for PHP 8.4) with the Venusian SAPI and the extensions compiled in (ctype, filter, mbstring, openssl, pdo, kqueue, multicurl and what they need, plus the app's) for macOS 14, and refuses a binary that links anything but the OS and the bundle's Frameworks. The binary is kept per app under `~/.venusian/build/macos/runtimes/<kebab>/<set hash>/` while the set stays the same. gettext, gmp, pdo_pgsql, pgsql, sodium, tidy and zip have no library on macOS and stop the build by name.
 - `<Name>.app`: the binary as `Contents/MacOS/<kebab>`, the phar and `assets/` in `Contents/Resources`, the icon, `Info.plist` (id, name, version, build, category, permissions, macOS 14), and when the app uses Vulkan the loader and MoltenVK in `Contents/Frameworks` with MoltenVK's driver manifest in `Contents/Resources/vulkan/icd.d`. Signed under the hardened runtime and checked with `codesign --verify --strict --deep`.
 - `<kebab>-<version>-macos-arm64.dmg`: the app beside an Applications link; with a Developer ID it is signed, notarized, stapled and assessed by Gatekeeper.
 
-Linux (`linux-arm64`, `linux-x86_64`, on a docker context of that CPU):
+Linux (`linux-arm64`, `linux-x86_64`, on a docker context of that CPU; `linux-armhf` on one that runs `linux/arm/v7`):
 
-- The build image `ghcr.io/venusianphp/build-env:ubuntu24.04-<sha1 of the Dockerfile, 12 hex>` is pulled, or built once per host from [`build-env/`](build-env/) when the registry has none; a changed Dockerfile is a new image everywhere.
-- php-src (the newest release of the PHP running the build's minor), the [Venusian SAPI](https://github.com/VenusianPHP/sapi) v0.11.1 and each extension from Packagist: a plain name is `php-io-extensions/<name>` on the 0.11 line (its `0.11.x-dev` branch, else its newest 0.11 tag), a name with a vendor is that php-ext package at its newest stable tag, are fetched once into `~/.venusian/build/sources`, an extension's archive per commit. Each extension declares its system packages under `extra.venusian.system` in its composer.json. An extension whose `php-ext` metadata leaves Linux out (appkit, kqueue) is left out and reported.
-- Sources, the phar and the recipe go into a docker volume `venusian-build-<kebab>` on the host. `recipe.sh` compiles PHP with the SAPI and the extensions compiled in (ctype, filter, mbstring, openssl, pdo, epoll, multicurl and what they need, plus the app's), linked to Ubuntu's libraries, except GLFW 3.4 and SDL3 (24.04 ships GLFW 3.3 and no SDL3) and libjpeg-turbo (Ubuntu's `libjpeg8` is not in Debian 13), which the image builds static, and the Vulkan 1.4.309 headers ext-vulkan compiles against; declared apt build packages the image lacks are installed first (and again in the packaging container). The binary carries no RPATH. A volume keeps the compiled runtime while the extension set and every extension's commit stay the same. PHP's own extensions compile in by flag; dba, enchant, odbc, opcache, pdo_dblib, pdo_firebird, pdo_odbc and snmp are not compiled in yet and stop the build by name.
+- The build image `ghcr.io/venusianphp/build-env:ubuntu24.04-<sha1 of the Dockerfile, 12 hex>` is pulled, or built once per host from [`build-env/`](build-env/) when the registry has none; a changed Dockerfile is a new image everywhere. `linux-armhf` uses the same Dockerfile under `ubuntu24.04-armhf-<hash>`, run as `linux/arm/v7`, since it shares a host with that host's own target.
+- php-src (the newest release of the PHP running the build's minor), the [Venusian SAPI](https://github.com/VenusianPHP/sapi) v0.11.1 and each extension from Packagist: a plain name is `php-io-extensions/<name>` on the 0.12 line (its `0.12.x-dev` branch, else its newest 0.12 tag), a name with a vendor is that php-ext package at its newest stable tag, are fetched once into `~/.venusian/build/sources`, an extension's archive per commit. Each extension declares its system packages under `extra.venusian.system` in its composer.json. An extension whose `php-ext` metadata leaves Linux out (appkit, kqueue) is left out and reported.
+- Sources, the phar and the recipe go into a docker volume `venusian-build-<kebab>` on the host (`venusian-build-<kebab>-armhf` for `linux-armhf`). `linux-armhf` compiles with `-march=armv7-a -mtune=cortex-a7 -mfpu=neon -mfloat-abi=hard`: tuned for the Cortex-A7 most 32-bit boards still carry, and runs on any ARMv7-A with NEON. `recipe.sh` compiles PHP with the SAPI and the extensions compiled in (ctype, filter, mbstring, openssl, pdo, epoll, multicurl and what they need, plus the app's), linked to Ubuntu's libraries, except GLFW 3.4 and SDL3 (24.04 ships GLFW 3.3 and no SDL3) and libjpeg-turbo (Ubuntu's `libjpeg8` is not in Debian 13), which the image builds static, and the Vulkan 1.4.309 headers ext-vulkan compiles against; declared apt build packages the image lacks are installed first (and again in the packaging container). The binary carries no RPATH. A volume keeps the compiled runtime while the extension set and every extension's commit stay the same. PHP's own extensions compile in by flag; dba, enchant, odbc, opcache, pdo_dblib, pdo_firebird, pdo_odbc and snmp are not compiled in yet and stop the build by name.
 - `package.sh` lays out `/usr/lib/<kebab>/<kebab>` with `<kebab>.phar` and `assets/` beside it, `/usr/bin/<kebab>`, and for a windowed app `/usr/share/applications/<id>.desktop`, the icon rendered to each `hicolor` size and `/usr/share/metainfo/<id>.metainfo.xml`; `dpkg-shlibdeps` writes Depends from what the binary links (a `t64` package also accepts its plain name, as Debian 13 ships some), the extensions' declared run-time packages join it, and their recommended ones become Recommends; `dpkg-deb` builds `<kebab>_<version>_<arch>.deb`, which comes back into `build/`.
 
 A first Linux build on a host builds the image, which compiles GLFW, SDL3 and libjpeg-turbo, then compiles PHP: a few minutes. A new extension set recompiles: about a minute on a Ryzen gaming PC, about five on a Jetson Orin Nano. A build of the same set repackages in about half a minute per host.
@@ -177,7 +178,7 @@ composer install
 vendor/bin/pest
 ```
 
-Tests use temporary directories, a fake Mac (SDK path, library set, recipe, `otool`, `codesign`, `hdiutil`, `notarytool`), a fake Packagist and a fake docker CLI; nothing reaches the network, compiles, runs docker or signs anything. Every target is tested on any machine: the host is passed in. CI runs the suite on PHP 8.4 and 8.5 (`.github/workflows/tests.yml`).
+Tests use temporary directories, a fake Mac (SDK path, library set, recipe, `otool`, `codesign`, `hdiutil`, `notarytool`), a fake Packagist and a fake docker CLI; nothing reaches the network, compiles, runs docker or signs anything. Every target is tested on any machine: the host is passed in. CI runs the suite on PHP 8.4, 8.5 and 8.6 (`.github/workflows/tests.yml`).
 
 ## License
 

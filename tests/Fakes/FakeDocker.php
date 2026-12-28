@@ -9,7 +9,8 @@ use Venusian\Build\Hosts\Docker;
 
 /**
  * A docker CLI that records every command: the current context is
- * desktop-linux; the jetson context is aarch64, every other x86_64; no image exists and pulls are denied; a pushed tar is
+ * desktop-linux; the jetson context is aarch64, every other x86_64; gamingpc also runs linux/arm/v7 (qemu in binfmt_misc),
+ * every other context its own CPU only; no image exists and pulls are denied; a pushed tar is
  * extracted to <root>/pushed-<n>; cat answers DEBFILE; a command `fail` answers with a message throws it; anything else "ok".
  */
 final class FakeDocker
@@ -41,12 +42,25 @@ final class FakeDocker
         return match (true) {
             $command[1] === 'context' => "desktop-linux\n",
             $command[3] === 'info' => $command[2] === 'jetson' ? "aarch64\n" : "x86_64\n",
+            $command[3] === 'buildx' => $this->inspect($command[2]),
             $command[3] === 'image' => throw new RuntimeException('No such image'),
             $command[3] === 'pull' => throw new RuntimeException('denied'),
             in_array('tar', $command, true) => $this->extract((string) $stdin),
             in_array('cat', $command, true) => 'DEBFILE',
             default => "ok\n",
         };
+    }
+
+    /** docker buildx inspect as BuildKit prints it, the platforms line among the node's facts. */
+    private function inspect(string $context): string
+    {
+        $platforms = match ($context) {
+            'jetson' => 'linux/arm64',
+            'gamingpc' => 'linux/amd64*, linux/amd64/v2, linux/386, linux/arm64, linux/arm/v7, linux/arm/v6',
+            default => 'linux/amd64, linux/386',
+        };
+
+        return "Name:          {$context}\nDriver:        docker\n\nNodes:\nName:             {$context}\nStatus:           running\nPlatforms:        {$platforms}\n";
     }
 
     private function extract(string $tar): string
