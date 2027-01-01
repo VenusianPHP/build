@@ -138,9 +138,10 @@ final class DebTarget implements Target
             $docker->push($context, $this->image(), $volume, $tar);
             $report(trim($docker->run($context, $this->image(), $volume, ['sh', 'recipe.sh'])) ?: 'Compiled');
             $report('Starting it once to check it boots');
+            // This container is a new one: the libraries the declared build packages bring are installed in it again.
             // The binary runs the <binary>.phar beside it, as installed, with assets/ beside both: all go to a scratch directory, never into out/, which package.sh ships.
             try {
-                $docker->run($context, $this->image(), $volume, ['sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
+                $docker->run($context, $this->image(), $volume, ['sh', '-c', 'sh /work/apt-build.sh && mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/'.PharBuilder::BOOT_CHECK]);
             } catch (RuntimeException $e) {
                 throw new RuntimeException(BootCheck::failure($manifest->name, $e->getMessage()), 0, $e);
             }

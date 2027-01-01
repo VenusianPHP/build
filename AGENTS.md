@@ -12,9 +12,9 @@ Before changing build code:
 4. Keep the bundle at the package root only.
 5. Framework knowledge (packaged mode) belongs in `venusian/framework`'s bundle; installer knowledge (tool discovery, `install:sdk`) in `venusian/installer`'s.
 
-## Package rules — 0.12.0
+## Package rules — 0.12.1
 
-- Composer `venusian/build` **0.12.0**, type `venusian-tool`. PHP `~8.4.27||^8.5.12`, the framework's floor. No bin: the installer loads the classes named under `extra.venusian.commands` and adds them to `venusian`; `venusian install:sdk` requires `venusian/build:^0.12`, so the version stays on the 0.12 line (`tests/PackageTest.php`).
+- Composer `venusian/build` **0.12.1**, type `venusian-tool`. PHP `~8.4.27||^8.5.12`, the framework's floor. No bin: the installer loads the classes named under `extra.venusian.commands` and adds them to `venusian`; `venusian install:sdk` requires `venusian/build:^0.12`, so the version stays on the 0.12 line (`tests/PackageTest.php`).
 - The framework ships no build code. Everything that describes or packs an app lives here and runs from the app directory. Never add a `build:*` computer command to the framework.
 - App facts live in `build.json` at the app root (`App\BuildJson`: `entry` required, every other key defaulted, unknown keys refused by name, `schema/build.schema.json` beside it); machine facts (which docker context builds which target) in `~/.venusian/build/config.json` (`Hosts\UserConfig`). Never `config/build.php`; no secrets in either.
 - The app's identity is `config/app.php` `app.id`. The build only checks it: a `build.json` `id` that differs throws, in these words, which stay: `build.json names {id} but config/app.php resolves app.id to {app_id}; make them match, the toolkit engines get pissy when app ids don't match.`

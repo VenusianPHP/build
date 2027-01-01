@@ -99,7 +99,7 @@ it('builds the image locally when the registry has none, pushes everything, comp
         ->and(file_get_contents($in.'/deb/metainfo.xml'))->toContain('<project_license>MIT</project_license>')
         ->and(file_get_contents($in.'/deb/copyright'))->toContain('License: MIT')
         ->and($this->fake->commands[6])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', 'recipe.sh'])
-        ->and($this->fake->commands[7])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', '-c', 'mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/.venusian-boot-check.php'])
+        ->and($this->fake->commands[7])->toBe(['docker', '--context', 'gamingpc', 'run', '--rm', '-v', 'venusian-build-star-gazer:/work', '-w', '/work', $this->image, 'sh', '-c', 'sh /work/apt-build.sh && mkdir -p /tmp/boot/bin && cp out/venusian /tmp/boot/bin/venusian && cp in/deb/app.phar /tmp/boot/bin/venusian.phar && { [ ! -d in/deb/assets ] || cp -R in/deb/assets /tmp/boot/bin/assets; } && HOME=/tmp/boot XDG_DATA_HOME=/tmp/boot/.local/share /tmp/boot/bin/venusian phar:///tmp/boot/bin/venusian.phar/.venusian-boot-check.php'])
         ->and(is_dir($in.'/deb/assets'))->toBeFalse()
         ->and($this->lines)->toContain('Starting it once to check it boots')
         ->and($this->lines)->toContain('Building linux-x86_64 on docker context gamingpc')
